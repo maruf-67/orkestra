@@ -56,11 +56,12 @@ let monitor: InstanceType<typeof HealthMonitor>;
 const DEAD_PID = 4242;
 const NEW_PID = 5555;
 
-/** A child process stub with just the surface health.ts touches. */
+/** A child process stub with the surface health.ts touches. */
 function fakeChild(pid = NEW_PID) {
   return {
     pid,
     unref: vi.fn(),
+    on: vi.fn(),
     stdout: { on: vi.fn() },
     stderr: { on: vi.fn() },
   };

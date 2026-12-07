@@ -26,7 +26,9 @@ const cliSrc = readFileSync(join(root, "src", "cli.ts"), "utf-8");
 /** Command names actually registered on the Commander program. */
 function registeredCommands(): Set<string> {
   const names = new Set<string>();
-  for (const m of cliSrc.matchAll(/\.command\(\s*["'`]([^"'`]+)["'`]/g)) {
+  // Capture the first word of the command string, e.g. `remove` from
+  // `remove [project]`, then skip any optional arguments before the closing quote.
+  for (const m of cliSrc.matchAll(/\.command\(\s*["'`]([^"'`\s]+)[^"'`]*["'`]/g)) {
     names.add(m[1].trim());
   }
   return names;

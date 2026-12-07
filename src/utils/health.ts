@@ -201,12 +201,23 @@ export class HealthMonitor {
         });
       }
 
-      // Resolve package manager for npx/pnpm exec
+      // Resolve package manager for npx/pnpm exec.
+      //
+      // An explicitly configured `startCommand` (e.g. via `.orkestra.yml` or
+      // `config.startCommand`) is respected verbatim — the operator chose exactly what
+      // to run. Package-manager wrapping (pnpm/yarn/bun exec, or falling back to the
+      // locally-installed binary) only applies to commands resolved from package.json
+      // scripts or framework defaults, because those are guesses about how to start the
+      // framework and running them through the project's actual package manager avoids
+      // pulling the wrong/latest package off the registry (`npx --yes <cmd>` downloads
+      // the newest version when it isn't already installed).
       let execCmd = command.cmd;
       let execArgs = [...command.args];
 
+      const explicitStartCommand = !!config?.startCommand;
       const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some(b => execCmd.startsWith(b));
-      if (needsExec) {
+
+      if (!explicitStartCommand && needsExec) {
         try {
           const { existsSync } = await import("node:fs");
           const { resolve } = await import("node:path");
@@ -220,13 +231,9 @@ export class HealthMonitor {
           } else if (existsSync(resolve(projectPath, "bun.lockb")) || existsSync(resolve(projectPath, "bun.lock"))) {
             execArgs = [execCmd, ...execArgs];
             execCmd = "bun";
-          } else {
-            execArgs = ["--yes", execCmd, ...execArgs];
-            execCmd = "npx";
           }
         } catch {
-          execArgs = ["--yes", execCmd, ...execArgs];
-          execCmd = "npx";
+          // If we can't inspect the lockfiles, fall back to the plain command.
         }
       }
 
