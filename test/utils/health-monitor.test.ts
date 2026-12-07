@@ -61,6 +61,7 @@ function fakeChild(pid = NEW_PID) {
   return {
     pid,
     unref: vi.fn(),
+    on: vi.fn(),
     stdout: { on: vi.fn() },
     stderr: { on: vi.fn() },
   };
