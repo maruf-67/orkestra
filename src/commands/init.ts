@@ -75,90 +75,11 @@ export async function init(options: InitOptions) {
   // ─────────────────────────────────────────────
   // Phase 2: Laravel Reverb setup (conditional)
   // ─────────────────────────────────────────────
-  let reverbEnabled = false;
-  let reverbPort = 8080;
-  let reverbDomain = `${name}-reverb.dev.com`;
-
   const isLaravel =
     framework?.name?.toLowerCase() === "laravel" ||
     existsSync(join(projectDir, "artisan"));
 
-  if (isLaravel && !options.yes) {
-    const reverbQuestion = await prompts({
-      type: "confirm",
-      name: "enabled",
-      message: "Use Laravel Reverb (real-time WebSocket)?",
-      initial: false,
-    });
-
-    reverbEnabled = reverbQuestion.enabled === true;
-
-    if (reverbEnabled) {
-      // Read existing config to prefill
-      const existingReverb = await parseExistingReverbConfig(projectDir);
-      const defaultReverbPort = existingReverb.serverPort ?? 8080;
-      const defaultReverbDomain =
-        existingReverb.domain ?? `${name}-reverb.dev.com`;
-
-      // Ask for port — validate & detect conflicts interactively
-      let chosenPort: number | undefined;
-
-      while (chosenPort === undefined) {
-        const portAnswer = await prompts({
-          type: "number",
-          name: "port",
-          message: "Reverb WebSocket server port (must be unique per project):",
-          initial: defaultReverbPort,
-          validate: (v: number) =>
-            v >= 1024 && v <= 65535
-              ? true
-              : "Port must be between 1024 and 65535",
-        });
-
-        const candidatePort: number = portAnswer.port ?? defaultReverbPort;
-
-        // Check if port is already in use
-        const inUse = await isPortInUse(candidatePort);
-        if (inUse) {
-          log.warn(
-            `  Port ${candidatePort} is already in use by another process.`
-          );
-          const retry = await prompts({
-            type: "confirm",
-            name: "change",
-            message: "Choose a different port?",
-            initial: true,
-          });
-          if (!retry.change) {
-            // User wants to keep the conflicting port (maybe they'll restart)
-            chosenPort = candidatePort;
-            log.dim(
-              `  Using ${candidatePort} anyway — stop the conflicting process before starting.`
-            );
-          }
-          // else loop again
-        } else {
-          chosenPort = candidatePort;
-        }
-      }
-
-      reverbPort = chosenPort;
-
-      // Ask for Reverb domain
-      const domainAnswer = await prompts({
-        type: "text",
-        name: "domain",
-        message: "Reverb domain (will be added to /etc/hosts + Caddy):",
-        initial: defaultReverbDomain,
-        validate: (v: string) =>
-          /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
-            ? true
-            : "Must be a valid domain like project-reverb.dev.com",
-      });
-
-      reverbDomain = domainAnswer.domain ?? defaultReverbDomain;
-    }
-  }
+  const { reverbEnabled, reverbPort, reverbDomain } = await promptReverbConfig(isLaravel, options, name);
 
   // ─────────────────────────────────────────────
   // Phase 3: Overwrite check & YAML generation
@@ -330,6 +251,93 @@ async function promptProjectConfig(options: InitOptions, defaults: {
   }
 
   return { name, domain, port, ssl };
+}
+
+async function promptReverbConfig(
+  isLaravel: boolean,
+  options: InitOptions,
+  name: string
+): Promise<{ reverbEnabled: boolean; reverbPort: number; reverbDomain: string }> {
+  let reverbEnabled = false;
+  let reverbPort = 8080;
+  let reverbDomain = `${name}-reverb.dev.com`;
+
+  if (isLaravel && !options.yes) {
+    const reverbQuestion = await prompts({
+      type: "confirm",
+      name: "enabled",
+      message: "Use Laravel Reverb (real-time WebSocket)?",
+      initial: false,
+    });
+
+    reverbEnabled = reverbQuestion.enabled === true;
+
+    if (reverbEnabled) {
+      // Read existing config to prefill
+      const existingReverb = await parseExistingReverbConfig(options.dir ?? process.cwd());
+      const defaultReverbPort = existingReverb.serverPort ?? 8080;
+      const defaultReverbDomain =
+        existingReverb.domain ?? `${name}-reverb.dev.com`;
+
+      // Ask for port — validate & detect conflicts interactively
+      let chosenPort: number | undefined;
+
+      while (chosenPort === undefined) {
+        const portAnswer = await prompts({
+          type: "number",
+          name: "port",
+          message: "Reverb WebSocket server port (must be unique per project):",
+          initial: defaultReverbPort,
+          validate: (v: number) =>
+            v >= 1024 && v <= 65535
+              ? true
+              : "Port must be between 1024 and 65535",
+        });
+
+        const candidatePort: number = portAnswer.port ?? defaultReverbPort;
+
+        // Check if port is already in use
+        const inUse = await isPortInUse(candidatePort);
+        if (inUse) {
+          log.warn(
+            `  Port ${candidatePort} is already in use by another process.`
+          );
+          const retry = await prompts({
+            type: "confirm",
+            name: "change",
+            message: "Choose a different port?",
+            initial: true,
+          });
+          if (!retry.change) {
+            chosenPort = candidatePort;
+            log.dim(
+              `  Using ${candidatePort} anyway — stop the conflicting process before starting.`
+            );
+          }
+        } else {
+          chosenPort = candidatePort;
+        }
+      }
+
+      reverbPort = chosenPort;
+
+      // Ask for Reverb domain
+      const domainAnswer = await prompts({
+        type: "text",
+        name: "domain",
+        message: "Reverb domain (will be added to /etc/hosts + Caddy):",
+        initial: defaultReverbDomain,
+        validate: (v: string) =>
+          /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
+            ? true
+            : "Must be a valid domain like project-reverb.dev.com",
+      });
+
+      reverbDomain = domainAnswer.domain ?? defaultReverbDomain;
+    }
+  }
+
+  return { reverbEnabled, reverbPort, reverbDomain };
 }
 
 // ─────────────────────────────────────────────
