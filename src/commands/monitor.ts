@@ -12,7 +12,7 @@ export async function monitor(options: MonitorOptions) {
     const snapshot = await collectMonitoringSnapshot();
 
     if (options.json) {
-      console.log(JSON.stringify(snapshot, null, 2));
+      log.plain(JSON.stringify(snapshot, null, 2));
       return;
     }
 

@@ -151,7 +151,7 @@ export async function docker(options: DockerOptions) {
 
   if (options.action === "status") {
     const result = await run("docker", ["compose", "ps"], { cwd: projectDir });
-    console.log(result.stdout);
+    log.plain(result.stdout);
     return;
   }
 }

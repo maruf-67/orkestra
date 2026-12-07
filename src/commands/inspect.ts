@@ -1,5 +1,5 @@
 import { resolve, basename } from "node:path";
-import { heading, table } from "../utils/logger.js";
+import { heading, log, table } from "../utils/logger.js";
 import { providerRegistry } from "../deployment/providers/registry.js";
 import { resolveBinaries } from "../services/mise-resolver.js";
 import { detectDatabases } from "../detection/database.js";
@@ -36,7 +36,7 @@ export async function inspect(dirOption?: string, options?: InspectOptions) {
   const { apiPort: port, apiDomain: domain, reverbPort } = ports;
 
   if (options?.json) {
-    console.log(
+    log.plain(
       JSON.stringify(
         {
           project: projectName,

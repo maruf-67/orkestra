@@ -31,7 +31,7 @@ export async function env(options: EnvOptions) {
   if (options.get) {
     const value = await getEnvVar(envPath, options.get);
     if (value !== null) {
-      console.log(value);
+      log.plain(value);
     } else {
       log.warn(`${options.get} not found in .env`);
     }

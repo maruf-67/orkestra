@@ -133,7 +133,7 @@ export async function share(options: ShareOptions) {
         }
 
         if (options.json) {
-          console.log(JSON.stringify({
+          log.plain(JSON.stringify({
             project: projectName,
             publicUrl: status.publicUrl,
             alreadyRunning: true,
@@ -223,7 +223,7 @@ export async function share(options: ShareOptions) {
 
     // JSON output
     if (options.json) {
-      console.log(JSON.stringify({
+      log.plain(JSON.stringify({
         project: projectName,
         localUrl: `https://${project.domain}`,
         publicUrl: session.publicUrl,
@@ -342,9 +342,9 @@ async function showUrl(options: ShareOptions) {
   }
 
   if (options.json) {
-    console.log(JSON.stringify({ publicUrl: session.publicUrl }));
+    log.plain(JSON.stringify({ publicUrl: session.publicUrl }));
   } else {
-    console.log(session.publicUrl);
+    log.plain(session.publicUrl);
   }
 
   await copyToClipboard(session.publicUrl);

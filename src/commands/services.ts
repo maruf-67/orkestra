@@ -77,7 +77,7 @@ export async function services(options: ServicesOptions) {
     ]);
 
     if (options.json) {
-      console.log(
+      log.plain(
         JSON.stringify(
           {
             projects: projectResults,
