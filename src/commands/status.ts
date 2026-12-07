@@ -172,7 +172,7 @@ export async function status(options: StatusOptions) {
     const jsonOutput = results.map(({ project, isRunning, uptime, memory }) =>
       formatProjectJson(project, isRunning, uptime, memory)
     );
-    console.log(JSON.stringify(jsonOutput, null, 2));
+    log.plain(JSON.stringify(jsonOutput, null, 2));
     return;
   }
 

@@ -65,44 +65,12 @@ export async function init(options: InitOptions) {
   // ─────────────────────────────────────────────
   // Phase 1: Standard project prompts
   // ─────────────────────────────────────────────
-  let name = projectName;
-  let domain = options.domain || defaultDomain;
-  let port = options.port || defaultPort;
-  let ssl = true;
-
-  if (!options.yes && (!options.domain || !options.port)) {
-    const response = await prompts([
-      {
-        type: options.domain ? null : "text",
-        name: "name",
-        message: "Project name:",
-        initial: projectName,
-      },
-      {
-        type: options.domain ? null : "text",
-        name: "domain",
-        message: "Domain name:",
-        initial: defaultDomain,
-      },
-      {
-        type: options.port ? null : "number",
-        name: "port",
-        message: "Dev server port:",
-        initial: defaultPort,
-      },
-      {
-        type: "confirm",
-        name: "ssl",
-        message: "Enable SSL?",
-        initial: true,
-      },
-    ]);
-
-    if (response.name) name = response.name;
-    if (response.domain) domain = response.domain;
-    if (response.port) port = response.port;
-    if (response.ssl !== undefined) ssl = response.ssl;
-  }
+  const { name, domain, port, ssl } = await promptProjectConfig(options, {
+    projectDir,
+    projectName,
+    defaultDomain,
+    defaultPort,
+  });
 
   // ─────────────────────────────────────────────
   // Phase 2: Laravel Reverb setup (conditional)
@@ -314,6 +282,54 @@ export async function init(options: InitOptions) {
     regSpin.fail("Registration failed");
     throw error;
   }
+}
+
+async function promptProjectConfig(options: InitOptions, defaults: {
+  projectDir: string;
+  projectName: string;
+  defaultDomain: string;
+  defaultPort: number;
+}): Promise<{ name: string; domain: string; port: number; ssl: boolean }> {
+  let name = defaults.projectName;
+  let domain = options.domain || defaults.defaultDomain;
+  let port = options.port || defaults.defaultPort;
+  let ssl = true;
+
+  if (!options.yes && (!options.domain || !options.port)) {
+    const response = await prompts([
+      {
+        type: options.domain ? null : "text",
+        name: "name",
+        message: "Project name:",
+        initial: defaults.projectName,
+      },
+      {
+        type: options.domain ? null : "text",
+        name: "domain",
+        message: "Domain name:",
+        initial: defaults.defaultDomain,
+      },
+      {
+        type: options.port ? null : "number",
+        name: "port",
+        message: "Dev server port:",
+        initial: defaults.defaultPort,
+      },
+      {
+        type: "confirm",
+        name: "ssl",
+        message: "Enable SSL?",
+        initial: true,
+      },
+    ]);
+
+    if (response.name) name = response.name;
+    if (response.domain) domain = response.domain;
+    if (response.port) port = response.port;
+    if (response.ssl !== undefined) ssl = response.ssl;
+  }
+
+  return { name, domain, port, ssl };
 }
 
 // ─────────────────────────────────────────────
