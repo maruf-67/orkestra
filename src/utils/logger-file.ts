@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { mkdir, readFile, stat, readdir } from "node:fs/promises";
 import { existsSync, createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
+import { log } from "../utils/logger.js";
 
 const LOG_DIR = "logs";
 const MAX_LOG_SIZE = 10 * 1024 * 1024; // 10MB per log file
