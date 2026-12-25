@@ -72,8 +72,8 @@ export async function deploy(options: DeployOptions) {
       cwd: remoteConfig.path,
     });
 
-    if (remoteRes.stdout) console.log(remoteRes.stdout);
-    if (remoteRes.stderr) console.error(remoteRes.stderr);
+    if (remoteRes.stdout) log.plain(remoteRes.stdout);
+    if (remoteRes.stderr) log.error(remoteRes.stderr);
 
     if (remoteRes.exitCode === 0) {
       log.success(`Remote deployment to ${remoteConfig.host} finished successfully.`);

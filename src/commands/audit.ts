@@ -45,7 +45,7 @@ export async function audit(options: AuditOptions) {
   spin.stop();
 
   if (options.json) {
-    console.log(JSON.stringify(report, null, 2));
+    log.plain(JSON.stringify(report, null, 2));
     return;
   }
 

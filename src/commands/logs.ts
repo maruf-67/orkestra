@@ -121,6 +121,6 @@ export async function logs(options: LogsOptions) {
     const color = entry.stream === "stderr" ? "\x1b[31m" : "\x1b[36m";
     const reset = "\x1b[0m";
     const ts = entry.timestamp.toISOString().slice(11, 19);
-    console.log(`${color}[${ts}] [${entry.stream}]${reset} ${entry.message}`);
+    log.plain(`${color}[${ts}] [${entry.stream}]${reset} ${entry.message}`);
   }
 }

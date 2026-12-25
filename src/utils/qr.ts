@@ -18,7 +18,7 @@ export async function printQRCode(url: string): Promise<void> {
 
     log.plain("");
     log.dim("Scan to open on mobile:");
-    console.log(qr);
+    log.plain(qr);
     log.plain("");
   } catch {
     // Fallback: just show URL

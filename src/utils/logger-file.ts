@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { mkdir, readFile, stat, readdir } from "node:fs/promises";
 import { existsSync, createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
+import { log } from "../utils/logger.js";
 
 const LOG_DIR = "logs";
 const MAX_LOG_SIZE = 10 * 1024 * 1024; // 10MB per log file
@@ -139,7 +140,7 @@ export async function streamLogs(
   const logPath = getLogFilePath(projectDir, projectName);
 
   if (!existsSync(logPath)) {
-    console.log("No logs found. Waiting for output...");
+    log.info("No logs found. Waiting for output...");
   }
 
   // First, read existing entries
@@ -147,7 +148,7 @@ export async function streamLogs(
   for (const entry of existingEntries) {
     const color = entry.stream === "stderr" ? "\x1b[31m" : "\x1b[36m";
     const reset = "\x1b[0m";
-    console.log(`${color}${formatLogEntry(entry)}${reset}`);
+    log.plain(`${color}${formatLogEntry(entry)}${reset}`);
   }
 
   // Then watch for new entries
@@ -181,7 +182,7 @@ export async function streamLogs(
 
       const color = entry.stream === "stderr" ? "\x1b[31m" : "\x1b[36m";
       const reset = "\x1b[0m";
-      console.log(`${color}${formatLogEntry(entry)}${reset}`);
+      log.plain(`${color}${formatLogEntry(entry)}${reset}`);
     });
 
     rl.on("close", () => {

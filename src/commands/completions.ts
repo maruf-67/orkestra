@@ -1,4 +1,5 @@
 // No imports needed for this command
+import { log } from "../utils/logger.js";
 
 interface CompletionsOptions {
   shell?: string;
@@ -318,5 +319,5 @@ export function completions(options: CompletionsOptions) {
       break;
   }
 
-  console.log(script);
+  log.plain(script);
 }
