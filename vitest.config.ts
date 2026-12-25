@@ -5,6 +5,9 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["test/**/*.test.ts"],
+    // Repository-scanning tests walk the working tree and can exceed the 5s
+    // default when all workers and v8 coverage run in parallel.
+    testTimeout: 15000,
 
     coverage: {
       provider: "v8",

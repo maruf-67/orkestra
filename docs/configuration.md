@@ -198,6 +198,12 @@ Framework service definitions. For Laravel these control the systemd units.
 
 ```yaml
 services:
+  # Optional PHP-FPM mode for Laravel. When enabled, Caddy serves the
+  # project's public/ directory and forwards PHP to FastCGI; no Laravel web
+  # systemd unit or localhost port is created.
+  phpFpm:
+    enabled: true
+    socket: unix//run/php-fpm.sock
   octane:
     enabled: auto # auto | true | false
     server: roadrunner # roadrunner | swoole | frankenphp
@@ -206,7 +212,7 @@ services:
   queue:
     enabled: true
     connection: redis
-    queues: default
+    queues: high,default
     sleep: 3
     tries: 3
     timeout: 90
@@ -217,6 +223,21 @@ services:
     port: 8822
     domain: reverb.example.com
 ```
+
+When `services.phpFpm.enabled` is true, Orkestra generates a Caddy block
+equivalent to:
+
+```caddyfile
+api.example.com {
+  root * /srv/apps/api/public
+  encode gzip zstd
+  php_fastcgi unix//run/php-fpm.sock
+  file_server
+}
+```
+
+PHP-FPM takes precedence over Octane and `artisan serve`; the queue and
+Reverb services continue to run as normal systemd units.
 
 > **Deployment-local config.** `.orkestra.yml` records the port and domain bound on
 > a given host. `orkestra deploy` and `orkestra redeploy` append it to
@@ -262,6 +283,26 @@ domain: my-laravel-app.dev.com
 ssl: true
 proxy: caddy
 startCommand: "php artisan serve --port=8000"
+```
+
+### Laravel Project (PHP-FPM + Queue)
+
+```yaml
+name: my-laravel-app
+framework: laravel
+domain: api.example.com
+ssl: true
+proxy: caddy
+services:
+  phpFpm:
+    enabled: true
+    socket: unix//run/php-fpm.sock
+  queue:
+    enabled: true
+    connection: redis
+    queues: high,default
+  reverb:
+    enabled: false
 ```
 
 ### FastAPI Project

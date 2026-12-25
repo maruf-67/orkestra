@@ -35,14 +35,23 @@ export async function redeploy(options: RedeployOptions) {
   }
 
   const projectName = existing.name || basename(projectDir);
-  const ports = resolvePorts(await loadConfig(projectDir, { strict: true }), {
+  const initialConfig = await loadConfig(projectDir, { strict: true });
+  const ports = resolvePorts(initialConfig, {
     state: existing,
     projectName,
   });
+  const phpFpm = initialConfig?.services?.phpFpm;
+  const usesPhpFpm = Boolean(phpFpm && phpFpm.enabled !== false);
 
   log.info(`Project:  ${projectName}`);
   log.info(`Path:     ${projectDir}`);
-  log.info(`Domain:   ${ports.apiDomain} → localhost:${ports.apiPort} (frozen)`);
+  if (usesPhpFpm) {
+    log.info(
+      `Domain:   ${ports.apiDomain} → PHP-FPM (${phpFpm?.socket || "unix//run/php-fpm.sock"}) (frozen)`,
+    );
+  } else {
+    log.info(`Domain:   ${ports.apiDomain} → localhost:${ports.apiPort} (frozen)`);
+  }
   if (existing.reverbPort) {
     log.info(
       `Reverb:   ${ports.reverbDomain ?? "(no domain)"} → localhost:${ports.reverbPort} (frozen)`,

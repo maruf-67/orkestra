@@ -32,4 +32,16 @@ describe("config schema", () => {
   it("rejects invalid port", () => {
     expect(() => validateConfig({ port: 80 })).toThrow();
   });
+
+  it("accepts PHP-FPM config with defaults", () => {
+    const config = validateConfig({ services: { phpFpm: {} } });
+    expect(config.services?.phpFpm?.enabled).toBe(true);
+    expect(config.services?.phpFpm?.socket).toBe("unix//run/php-fpm.sock");
+  });
+
+  it("defaults queue workers to high,default on redis", () => {
+    const config = validateConfig({ services: { queue: {} } });
+    expect(config.services?.queue?.connection).toBe("redis");
+    expect(config.services?.queue?.queues).toBe("high,default");
+  });
 });

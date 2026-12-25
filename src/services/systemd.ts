@@ -96,7 +96,7 @@ WantedBy=multi-user.target
 `,
   queue: `[Unit]
 Description=Orkestra Laravel Queue Worker ({{PROJECT_NAME}})
-After=network-online.target
+After=network-online.target redis.service
 Wants=network-online.target
 
 [Service]
@@ -109,10 +109,17 @@ EnvironmentFile=-{{PROJECT_PATH}}/.env
 ExecStart={{PHP_BIN}} artisan queue:work {{QUEUE_CONNECTION}} --queue={{QUEUES}} --sleep={{SLEEP}} --tries={{TRIES}} --timeout={{TIMEOUT}} --max-jobs={{MAX_JOBS}} --max-time={{MAX_TIME}} --no-interaction
 
 Restart=always
-RestartSec=5s
+RestartSec=3s
 KillMode=process
-TimeoutStopSec=90s
+TimeoutStopSec=120s
 LimitNOFILE=65535
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=orkestra-{{PROJECT_NAME}}-queue
+
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
@@ -184,7 +191,7 @@ export class SystemdManager {
       OCTANE_PORT: options.octanePort || options.port || 8000,
       MAX_REQUESTS: options.maxRequests || 500,
       QUEUE_CONNECTION: options.queueConnection || "redis",
-      QUEUES: options.queues || "default",
+      QUEUES: options.queues || "high,default",
       SLEEP: options.sleep ?? 3,
       TRIES: options.tries ?? 3,
       TIMEOUT: options.timeout ?? 90,

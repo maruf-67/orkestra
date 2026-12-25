@@ -60,10 +60,17 @@ export const octaneServiceSchema = z.object({
   port: z.number().int().min(1024).max(65535).optional(),
 });
 
+export const phpFpmServiceSchema = z.object({
+  enabled: z.boolean().default(true),
+  // Passed verbatim to Caddy's `php_fastcgi` directive. The double slash is
+  // Caddy's unix-socket syntax (`unix//path/to.sock`).
+  socket: z.string().min(1).default("unix//run/php-fpm.sock"),
+});
+
 export const queueServiceSchema = z.object({
   enabled: z.boolean().default(true),
   connection: z.string().default("redis"),
-  queues: z.string().default("default"),
+  queues: z.string().default("high,default"),
   sleep: z.number().int().default(3),
   tries: z.number().int().default(3),
   timeout: z.number().int().default(90),
@@ -79,6 +86,7 @@ export const reverbServiceSchema = z.object({
 
 export const servicesConfigSchema = z.object({
   octane: octaneServiceSchema.optional(),
+  phpFpm: phpFpmServiceSchema.optional(),
   queue: queueServiceSchema.optional(),
   reverb: reverbServiceSchema.optional(),
 });

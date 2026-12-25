@@ -166,56 +166,72 @@ export class LaravelProvider implements ApplicationProvider {
       defaultApiPort: detection.defaultPort,
     });
 
-    // HTTP Service: Octane (if available/enabled) or standard Laravel web fallback
-    const octaneExplicitlyDisabled = config?.services?.octane?.enabled === false;
-    const octaneEnabled =
-      !octaneExplicitlyDisabled &&
-      (config?.services?.octane?.enabled === true || detection.capabilities.hasOctane);
+    const phpFpm = config?.services?.phpFpm;
+    const usePhpFpm = Boolean(phpFpm && phpFpm.enabled !== false);
 
-    if (octaneEnabled) {
-      // Explicit config wins over detection so `services.octane.server` is
-      // honoured even when detection ran against a different config state.
-      const detected = detection.capabilities.octaneServer;
-      const configured = config?.services?.octane?.server;
-      const serverType =
-        configured === "swoole" || configured === "frankenphp" || configured === "roadrunner"
-          ? configured
-          : detected && detected !== "none"
-            ? detected
-            : "roadrunner";
+    // When PHP-FPM is enabled Caddy serves the Laravel public/ directory and
+    // forwards PHP requests to FPM directly, so no web/Octane systemd unit or
+    // localhost port is needed.
+    if (!usePhpFpm) {
+      // HTTP Service: Octane (if available/enabled) or standard Laravel web fallback
+      const octaneExplicitlyDisabled = config?.services?.octane?.enabled === false;
+      const octaneEnabled =
+        !octaneExplicitlyDisabled &&
+        (config?.services?.octane?.enabled === true || detection.capabilities.hasOctane);
 
-      services.push({
-        name: "octane",
-        type: "octane",
-        port: apiPort,
-        octaneServer: serverType,
-        maxRequests: config?.services?.octane?.maxRequests ?? 500,
-        command: `${context.binaries.php} artisan octane:start --server=${serverType} --host=127.0.0.1 --port=${apiPort} --no-interaction`,
-      });
-    } else {
-      // Standard Laravel HTTP Web service fallback (artisan serve under systemd)
-      services.push({
-        name: "web",
-        type: "web",
-        port: apiPort,
-        command: `${context.binaries.php} artisan serve --host=127.0.0.1 --port=${apiPort} --no-interaction`,
-      });
+      if (octaneEnabled) {
+        // Explicit config wins over detection so `services.octane.server` is
+        // honoured even when detection ran against a different config state.
+        const detected = detection.capabilities.octaneServer;
+        const configured = config?.services?.octane?.server;
+        const serverType =
+          configured === "swoole" || configured === "frankenphp" || configured === "roadrunner"
+            ? configured
+            : detected && detected !== "none"
+              ? detected
+              : "roadrunner";
+
+        services.push({
+          name: "octane",
+          type: "octane",
+          port: apiPort,
+          octaneServer: serverType,
+          maxRequests: config?.services?.octane?.maxRequests ?? 500,
+          command: `${context.binaries.php} artisan octane:start --server=${serverType} --host=127.0.0.1 --port=${apiPort} --no-interaction`,
+        });
+      } else {
+        // Standard Laravel HTTP Web service fallback (artisan serve under systemd)
+        services.push({
+          name: "web",
+          type: "web",
+          port: apiPort,
+          command: `${context.binaries.php} artisan serve --host=127.0.0.1 --port=${apiPort} --no-interaction`,
+        });
+      }
     }
 
     // Queue Worker
     const queueEnabled = config?.services?.queue?.enabled !== false;
     if (queueEnabled) {
+      const queueConnection = config?.services?.queue?.connection || "redis";
+      const queues = config?.services?.queue?.queues || "high,default";
+      const queueSleep = config?.services?.queue?.sleep ?? 3;
+      const queueTries = config?.services?.queue?.tries ?? 3;
+      const queueTimeout = config?.services?.queue?.timeout ?? 90;
+      const queueMaxJobs = config?.services?.queue?.maxJobs ?? 500;
+      const queueMaxTime = config?.services?.queue?.maxTime ?? 3600;
+
       services.push({
         name: "queue",
         type: "queue",
-        queueConnection: config?.services?.queue?.connection || "redis",
-        queues: config?.services?.queue?.queues || "default",
-        queueSleep: config?.services?.queue?.sleep ?? 3,
-        queueTries: config?.services?.queue?.tries ?? 3,
-        queueTimeout: config?.services?.queue?.timeout ?? 90,
-        queueMaxJobs: config?.services?.queue?.maxJobs ?? 500,
-        queueMaxTime: config?.services?.queue?.maxTime ?? 3600,
-        command: `${context.binaries.php} artisan queue:work --sleep=3 --tries=3 --no-interaction`,
+        queueConnection,
+        queues,
+        queueSleep,
+        queueTries,
+        queueTimeout,
+        queueMaxJobs,
+        queueMaxTime,
+        command: `${context.binaries.php} artisan queue:work ${queueConnection} --queue=${queues} --sleep=${queueSleep} --tries=${queueTries} --timeout=${queueTimeout} --max-jobs=${queueMaxJobs} --max-time=${queueMaxTime} --no-interaction`,
       });
     }
 
@@ -249,11 +265,23 @@ export class LaravelProvider implements ApplicationProvider {
       defaultApiPort: detection.defaultPort,
     });
 
-    proxies.push({
-      domain: apiDomain,
-      port: apiPort,
-      ssl: config?.ssl ?? true,
-    });
+    const phpFpm = config?.services?.phpFpm;
+    const usePhpFpm = Boolean(phpFpm && phpFpm.enabled !== false);
+
+    if (usePhpFpm) {
+      proxies.push({
+        domain: apiDomain,
+        ssl: config?.ssl ?? true,
+        root: join(context.projectDir, "public"),
+        fastcgi: phpFpm?.socket || "unix//run/php-fpm.sock",
+      });
+    } else {
+      proxies.push({
+        domain: apiDomain,
+        port: apiPort,
+        ssl: config?.ssl ?? true,
+      });
+    }
 
     if (reverbDomain && detection.capabilities.hasReverb) {
       proxies.push({

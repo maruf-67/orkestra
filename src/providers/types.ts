@@ -20,8 +20,13 @@ export interface RuntimeProvider {
 
 export interface ProxyConfig {
   domain: string;
-  port: number;
+  /** TCP port to reverse-proxy to. Omitted for PHP-FPM/static sites. */
+  port?: number;
   ssl: boolean;
+  /** Absolute document root for a PHP-FPM site block (e.g. Laravel `public/`). */
+  root?: string;
+  /** FastCGI upstream (e.g. `unix//run/php-fpm.sock`). */
+  fastcgi?: string;
 }
 
 export interface ProxyProvider {

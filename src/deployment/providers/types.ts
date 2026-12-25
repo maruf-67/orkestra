@@ -51,9 +51,14 @@ export interface ServiceDefinition {
 
 export interface ProxyDefinition {
   domain: string;
-  port: number;
+  /** TCP port for reverse-proxy deployments. Omitted when served via PHP-FPM. */
+  port?: number;
   ssl?: boolean;
   websocket?: boolean;
+  /** Absolute document root for PHP-FPM site blocks. */
+  root?: string;
+  /** FastCGI upstream (e.g. `unix//run/php-fpm.sock`). */
+  fastcgi?: string;
 }
 
 export interface HealthCheckDefinition {

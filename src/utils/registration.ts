@@ -13,7 +13,7 @@ import { addAllowedHost } from "./host-config.js";
 import { syncLaravelProject } from "./laravel.js";
 import { log } from "../utils/logger.js";
 import { installCaddy, setAutoInstall } from "./installer.js";
-import type { FrameworkInfo } from "../providers/types.js";
+import type { FrameworkInfo, ProxyConfig } from "../providers/types.js";
 
 export interface RegistrationOptions {
   domain?: string;
@@ -225,8 +225,21 @@ export async function registerProjectAuto(
     options?.proxy || (typeof config?.proxy === "object" ? config.proxy.provider : config?.proxy);
   let proxy = await detectProxy(proxyPref);
 
+  const proxyConfig = (): ProxyConfig => {
+    const phpFpm = config?.services?.phpFpm;
+    if (phpFpm && phpFpm.enabled !== false) {
+      return {
+        domain,
+        ssl: config?.ssl ?? true,
+        root: join(projectDir, "public"),
+        fastcgi: phpFpm.socket || "unix//run/php-fpm.sock",
+      };
+    }
+    return { domain, port, ssl: config?.ssl ?? true };
+  };
+
   if (proxy) {
-    await proxy.register({ domain, port, ssl: config?.ssl ?? true });
+    await proxy.register(proxyConfig());
   } else {
     // No proxy found - offer to install Caddy
     log.warn("No proxy detected (Caddy, Nginx, Apache, or Traefik)");
@@ -236,7 +249,7 @@ export async function registerProjectAuto(
       // Re-detect proxy after installation
       proxy = await detectProxy("caddy");
       if (proxy) {
-        await proxy.register({ domain, port, ssl: config?.ssl ?? true });
+        await proxy.register(proxyConfig());
       }
     } else if (!installResult.skipped) {
       log.error("Failed to install Caddy");

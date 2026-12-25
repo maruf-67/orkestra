@@ -265,6 +265,36 @@ describe("happy path", () => {
     expect(arg.proxy).toBe("caddy");
   });
 
+  it("forwards PHP-FPM proxy definitions and keeps state port fallback", async () => {
+    h.provider.proxy.mockResolvedValue([
+      {
+        domain: "api.texelbd.com",
+        ssl: true,
+        root: "/srv/apps/texelbd/api/public",
+        fastcgi: "unix//run/php-fpm.sock",
+      },
+    ]);
+    h.provider.services.mockResolvedValue([
+      { type: "queue", port: undefined, command: "php artisan queue:work" },
+      { type: "reverb", port: 8822, command: "php artisan reverb:start" },
+    ]);
+    h.restartManyAndVerify.mockResolvedValue(["active", "active"]);
+
+    const report = await run();
+
+    expect(report.status).toBe("success");
+    expect(h.caddyRegisterMultiple).toHaveBeenCalledWith([
+      {
+        domain: "api.texelbd.com",
+        port: undefined,
+        ssl: true,
+        root: "/srv/apps/texelbd/api/public",
+        fastcgi: "unix//run/php-fpm.sock",
+      },
+    ]);
+    expect(h.registerProject.mock.calls[0][0].port).toBe(8022);
+  });
+
   it("releases the lock on success", async () => {
     await run();
     expect(existsSync(lockPath())).toBe(false);

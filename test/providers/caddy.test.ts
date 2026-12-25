@@ -185,6 +185,53 @@ describe("Caddy block generation", () => {
     const block = caddy.generateBlock({ domain: "app.test", port: 3000, ssl: false });
     expect(block).toContain("http://app.test {");
   });
+
+  it("generates a PHP-FPM Laravel block without a reverse proxy port", () => {
+    const block = caddy.generateBlock({
+      domain: "api.texelbd.com",
+      ssl: true,
+      root: "/srv/apps/texelbd/api/public",
+      fastcgi: "unix//run/php-fpm.sock",
+    });
+
+    expect(block).toContain("api.texelbd.com {");
+    expect(block).toContain("  root * /srv/apps/texelbd/api/public");
+    expect(block).toContain("  encode gzip zstd");
+    expect(block).toContain("  php_fastcgi unix//run/php-fpm.sock");
+    expect(block).toContain("  file_server");
+    expect(block).not.toContain("reverse_proxy");
+    expect(block).not.toContain("tls internal");
+  });
+
+  it("keeps internal TLS for local PHP-FPM domains", () => {
+    const block = caddy.generateBlock({
+      domain: "api.test",
+      ssl: true,
+      root: "/srv/api/public",
+      fastcgi: "unix//run/php-fpm.sock",
+    });
+
+    expect(block).toContain("tls internal");
+    expect(block).toContain("php_fastcgi unix//run/php-fpm.sock");
+  });
+
+  it("supports HTTP-only PHP-FPM blocks", () => {
+    const block = caddy.generateBlock({
+      domain: "api.texelbd.com",
+      ssl: false,
+      root: "/srv/api/public",
+      fastcgi: "unix//run/php-fpm.sock",
+    });
+
+    expect(block).toContain("http://api.texelbd.com {");
+    expect(block).toContain("php_fastcgi unix//run/php-fpm.sock");
+  });
+
+  it("refuses to generate a proxy block with neither port nor FastCGI", () => {
+    expect(() => caddy.generateBlock({ domain: "api.texelbd.com", ssl: true })).toThrow(
+      /port is required/i,
+    );
+  });
 });
 
 describe("Caddy register idempotency", () => {
@@ -199,6 +246,26 @@ describe("Caddy register idempotency", () => {
     expect(result).toContain("reverse_proxy localhost:9000");
     expect(result).not.toContain("8022");
     // Exactly one occurrence of the site header.
+    expect(result.match(/api\.texelbd\.com \{/g)).toHaveLength(1);
+  });
+
+  it("replaces an existing reverse-proxy block with a PHP-FPM block", async () => {
+    const { caddyfile } = await withCaddyfile(
+      "api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n",
+    );
+
+    await caddy.register({
+      domain: "api.texelbd.com",
+      ssl: true,
+      root: "/srv/apps/texelbd/api/public",
+      fastcgi: "unix//run/php-fpm.sock",
+    });
+
+    const result = await written(caddyfile);
+    expect(result).toContain("root * /srv/apps/texelbd/api/public");
+    expect(result).toContain("php_fastcgi unix//run/php-fpm.sock");
+    expect(result).toContain("file_server");
+    expect(result).not.toContain("reverse_proxy");
     expect(result.match(/api\.texelbd\.com \{/g)).toHaveLength(1);
   });
 

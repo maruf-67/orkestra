@@ -375,6 +375,8 @@ export class DeploymentPipeline {
               domain: p.domain,
               port: p.port,
               ssl: p.ssl ?? true,
+              root: p.root,
+              fastcgi: p.fastcgi,
             })),
           );
 
@@ -389,7 +391,7 @@ export class DeploymentPipeline {
           await registerProject({
             name: projectName,
             domain: primary.domain,
-            port: primary.port,
+            port: primary.port ?? ports.apiPort,
             framework: detection.framework,
             proxy: "caddy",
             path: projectDir,

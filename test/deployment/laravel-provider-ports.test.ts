@@ -195,3 +195,51 @@ describe("Laravel provider proxy + health consistency", () => {
     expect(web!.command).toContain("--port=8022");
   });
 });
+
+describe("Laravel PHP-FPM mode", () => {
+  const phpFpmConfig = {
+    domain: "api.texelbd.com",
+    services: {
+      phpFpm: { enabled: true, socket: "unix//run/php-fpm.sock" },
+      queue: { enabled: true, connection: "redis", queues: "high,default" },
+    },
+  };
+
+  it("omits the web/octane systemd service while keeping the queue worker", async () => {
+    const services = await provider.services(ctx(phpFpmConfig), detection);
+
+    expect(services.find((s) => s.type === "web")).toBeUndefined();
+    expect(services.find((s) => s.type === "octane")).toBeUndefined();
+
+    const queue = services.find((s) => s.type === "queue");
+    expect(queue).toBeDefined();
+    expect(queue!.command).toContain("queue:work redis --queue=high,default");
+  });
+
+  it("generates a Caddy PHP-FPM proxy definition without a port", async () => {
+    const proxies = await provider.proxy(ctx(phpFpmConfig), detection);
+
+    expect(proxies).toEqual([
+      {
+        domain: "api.texelbd.com",
+        ssl: true,
+        root: "/srv/apps/texel-api/public",
+        fastcgi: "unix//run/php-fpm.sock",
+      },
+    ]);
+  });
+
+  it("honours a custom PHP-FPM socket and still reports health checks", async () => {
+    const config = {
+      domain: "api.texelbd.com",
+      services: { phpFpm: { enabled: true, socket: "unix//run/php/php8.5-fpm.sock" } },
+    };
+
+    const proxies = await provider.proxy(ctx(config), detection);
+    const health = await provider.healthChecks(ctx(config), detection);
+
+    expect(proxies[0].fastcgi).toBe("unix//run/php/php8.5-fpm.sock");
+    expect(proxies[0].port).toBeUndefined();
+    expect(health[0].apiUrl).toBe("https://api.texelbd.com/up");
+  });
+});

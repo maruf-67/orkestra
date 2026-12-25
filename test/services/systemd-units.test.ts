@@ -106,6 +106,26 @@ describe("systemd unit rendering — queue tuning", () => {
     expect(unit).toContain("--max-jobs=250");
     expect(unit).toContain("--max-time=1800");
   });
+
+  it("starts after Redis and includes journal/sandbox settings", () => {
+    const unit = render("queue", {
+      PROJECT_NAME: "texel-api",
+      PROJECT_PATH: "/srv/apps/texelbd/api",
+      USER: "ubuntu",
+      GROUP: "ubuntu",
+      PHP_BIN: "/usr/bin/php",
+      QUEUE_CONNECTION: "redis",
+      QUEUES: "high,default",
+    });
+
+    expect(unit).toContain("After=network-online.target redis.service");
+    expect(unit).toContain("StandardOutput=journal");
+    expect(unit).toContain("StandardError=journal");
+    expect(unit).toContain("SyslogIdentifier=orkestra-texel-api-queue");
+    expect(unit).toContain("NoNewPrivileges=true");
+    expect(unit).toContain("PrivateTmp=true");
+    expect(unit).toContain("TimeoutStopSec=120s");
+  });
 });
 
 describe("service naming", () => {

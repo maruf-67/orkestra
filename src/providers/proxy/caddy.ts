@@ -42,26 +42,28 @@ export class CaddyProxy implements ProxyProvider {
   }
 
   private generateBlock(config: ProxyConfig): string {
-    if (config.ssl) {
-      if (isLocalDomain(config.domain)) {
-        // Caddy built-in internal CA for local development (zero external dependencies, never hangs)
-        return `${config.domain} {
-  tls internal
-  reverse_proxy localhost:${config.port}
-}
-`;
-      }
-      // Public domain in production: Caddy manages automatic TLS with Let's Encrypt / ZeroSSL
-      return `${config.domain} {
-  reverse_proxy localhost:${config.port}
-}
-`;
+    const scheme = config.ssl ? "" : "http://";
+    const tlsLine = config.ssl && isLocalDomain(config.domain) ? "  tls internal\n" : "";
+
+    if (config.fastcgi) {
+      const root = config.root || "public";
+      const body =
+        `  root * ${root}\n` +
+        `  encode gzip zstd\n` +
+        `  php_fastcgi ${config.fastcgi}\n` +
+        `  file_server\n`;
+
+      return `${scheme}${config.domain} {\n${tlsLine}${body}}\n`;
     }
 
-    return `http://${config.domain} {
-  reverse_proxy localhost:${config.port}
-}
-`;
+    if (typeof config.port !== "number") {
+      throw new Error(
+        `Cannot generate Caddy block for ${config.domain}: a port is required unless a PHP-FPM fastcgi upstream is configured.`,
+      );
+    }
+
+    const body = `  reverse_proxy localhost:${config.port}\n`;
+    return `${scheme}${config.domain} {\n${tlsLine}${body}}\n`;
   }
 
   private escapeDomain(domain: string): string {

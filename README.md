@@ -142,9 +142,15 @@ services:
     server: roadrunner
     port: 8000
 
+  # Or use phpFpm instead of Octane (Caddy serves public/ via php_fastcgi):
+  # phpFpm:
+  #   enabled: true
+  #   socket: unix//run/php-fpm.sock
+
   queue:
     enabled: true
     connection: redis
+    queues: high,default
 
   reverb:
     enabled: auto
