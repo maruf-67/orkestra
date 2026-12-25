@@ -33,7 +33,7 @@ describe("framework detection", () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
     await writeFile(
       join(dir, "composer.json"),
-      JSON.stringify({ require: { "laravel/framework": "^11.0" } })
+      JSON.stringify({ require: { "laravel/framework": "^11.0" } }),
     );
     await writeFile(join(dir, "artisan"), "<?php");
 
@@ -49,7 +49,7 @@ describe("framework detection", () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
     await writeFile(
       join(dir, "package.json"),
-      JSON.stringify({ dependencies: { next: "^14.0.0" } })
+      JSON.stringify({ dependencies: { next: "^14.0.0" } }),
     );
 
     const result = await detectFramework(dir);
@@ -61,11 +61,8 @@ describe("framework detection", () => {
 
   it("detects Go project", async () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
-    await writeFile(
-      join(dir, "go.mod"),
-      "module example.com/myapp\n\ngo 1.22\n"
-    );
-    await writeFile(join(dir, "main.go"), 'package main\n\nfunc main() {}');
+    await writeFile(join(dir, "go.mod"), "module example.com/myapp\n\ngo 1.22\n");
+    await writeFile(join(dir, "main.go"), "package main\n\nfunc main() {}");
 
     const result = await detectFramework(dir);
     expect(result).not.toBeNull();
@@ -81,7 +78,7 @@ describe("framework detection", () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
     await writeFile(
       join(dir, "Cargo.toml"),
-      '[package]\nname = "myapp"\nversion = "0.1.0"\nedition = "21"\n'
+      '[package]\nname = "myapp"\nversion = "0.1.0"\nedition = "21"\n',
     );
 
     const result = await detectFramework(dir);
@@ -96,7 +93,7 @@ describe("framework detection", () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
     await writeFile(
       join(dir, "manage.py"),
-      '#!/usr/bin/env python\nimport django\nif __name__ == "__main__": pass'
+      '#!/usr/bin/env python\nimport django\nif __name__ == "__main__": pass',
     );
 
     const result = await detectFramework(dir);
@@ -123,7 +120,7 @@ describe("framework detection", () => {
     const dir = await mkdtemp(join(tmpdir(), "orkestra-test-"));
     await writeFile(
       join(dir, "package.json"),
-      JSON.stringify({ name: "my-app", version: "1.0.0" })
+      JSON.stringify({ name: "my-app", version: "1.0.0" }),
     );
 
     const result = await detectFramework(dir);

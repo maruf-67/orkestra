@@ -27,9 +27,12 @@ export async function isPortOccupied(port: number): Promise<boolean> {
   return !(await isPortAvailable(port));
 }
 
-export async function findAvailablePort(preferred?: number, forProjectPath?: string): Promise<number> {
+export async function findAvailablePort(
+  preferred?: number,
+  forProjectPath?: string,
+): Promise<number> {
   const start = preferred || 8000;
-  const max = 9999;
+  const max = 65535;
 
   // Check if current project already owns the preferred port
   if (forProjectPath && preferred) {

@@ -59,7 +59,9 @@ export async function init(options: InitOptions) {
   // Generate defaults — respect explicit --port/--domain (no drift from stale files)
   const projectName = basename(projectDir);
   const defaultDomain = `${projectName}.dev.com`;
-  const detectedPort = options.port ? null : await detectPortFromProject(projectDir, framework?.name || "");
+  const detectedPort = options.port
+    ? null
+    : await detectPortFromProject(projectDir, framework?.name || "");
   const defaultPort = detectedPort || framework?.port || 3000;
 
   // ─────────────────────────────────────────────
@@ -76,10 +78,13 @@ export async function init(options: InitOptions) {
   // Phase 2: Laravel Reverb setup (conditional)
   // ─────────────────────────────────────────────
   const isLaravel =
-    framework?.name?.toLowerCase() === "laravel" ||
-    existsSync(join(projectDir, "artisan"));
+    framework?.name?.toLowerCase() === "laravel" || existsSync(join(projectDir, "artisan"));
 
-  const { reverbEnabled, reverbPort, reverbDomain } = await promptReverbConfig(isLaravel, options, name);
+  const { reverbEnabled, reverbPort, reverbDomain } = await promptReverbConfig(
+    isLaravel,
+    options,
+    name,
+  );
 
   // ─────────────────────────────────────────────
   // Phase 3: Overwrite check & YAML generation
@@ -100,7 +105,15 @@ export async function init(options: InitOptions) {
     }
   }
 
-  let yaml = generateYaml({ name, framework: framework?.name || "unknown", proxy: "auto", runtime: "auto", port, domain, ssl });
+  let yaml = generateYaml({
+    name,
+    framework: framework?.name || "unknown",
+    proxy: "auto",
+    runtime: "auto",
+    port,
+    domain,
+    ssl,
+  });
 
   if (reverbEnabled) {
     yaml = injectReverbYaml(yaml, reverbPort, reverbDomain);
@@ -152,16 +165,14 @@ export async function init(options: InitOptions) {
             appSecret: existingCreds.appSecret ?? appSecret,
             appId: existingCreds.appId ?? appId,
           },
-          ssl
+          ssl,
         );
 
-        reverbSpin.succeed(
-          `Reverb registered: wss://${reverbDomain} -> localhost:${reverbPort}`
-        );
+        reverbSpin.succeed(`Reverb registered: wss://${reverbDomain} -> localhost:${reverbPort}`);
       } catch (err) {
         reverbSpin.fail("Reverb domain registration failed");
         log.warn(
-          "  You may need to run with sudo privileges for /etc/hosts and Caddy config access."
+          "  You may need to run with sudo privileges for /etc/hosts and Caddy config access.",
         );
         throw err;
       }
@@ -205,12 +216,15 @@ export async function init(options: InitOptions) {
   }
 }
 
-async function promptProjectConfig(options: InitOptions, defaults: {
-  projectDir: string;
-  projectName: string;
-  defaultDomain: string;
-  defaultPort: number;
-}): Promise<{ name: string; domain: string; port: number; ssl: boolean }> {
+async function promptProjectConfig(
+  options: InitOptions,
+  defaults: {
+    projectDir: string;
+    projectName: string;
+    defaultDomain: string;
+    defaultPort: number;
+  },
+): Promise<{ name: string; domain: string; port: number; ssl: boolean }> {
   let name = defaults.projectName;
   let domain = options.domain || defaults.defaultDomain;
   let port = options.port || defaults.defaultPort;
@@ -256,7 +270,7 @@ async function promptProjectConfig(options: InitOptions, defaults: {
 async function promptReverbConfig(
   isLaravel: boolean,
   options: InitOptions,
-  name: string
+  name: string,
 ): Promise<{ reverbEnabled: boolean; reverbPort: number; reverbDomain: string }> {
   let reverbEnabled = false;
   let reverbPort = 8080;
@@ -276,8 +290,7 @@ async function promptReverbConfig(
       // Read existing config to prefill
       const existingReverb = await parseExistingReverbConfig(options.dir ?? process.cwd());
       const defaultReverbPort = existingReverb.serverPort ?? 8080;
-      const defaultReverbDomain =
-        existingReverb.domain ?? `${name}-reverb.dev.com`;
+      const defaultReverbDomain = existingReverb.domain ?? `${name}-reverb.dev.com`;
 
       // Ask for port — validate & detect conflicts interactively
       let chosenPort: number | undefined;
@@ -289,9 +302,7 @@ async function promptReverbConfig(
           message: "Reverb WebSocket server port (must be unique per project):",
           initial: defaultReverbPort,
           validate: (v: number) =>
-            v >= 1024 && v <= 65535
-              ? true
-              : "Port must be between 1024 and 65535",
+            v >= 1024 && v <= 65535 ? true : "Port must be between 1024 and 65535",
         });
 
         const candidatePort: number = portAnswer.port ?? defaultReverbPort;
@@ -299,9 +310,7 @@ async function promptReverbConfig(
         // Check if port is already in use
         const inUse = await isPortInUse(candidatePort);
         if (inUse) {
-          log.warn(
-            `  Port ${candidatePort} is already in use by another process.`
-          );
+          log.warn(`  Port ${candidatePort} is already in use by another process.`);
           const retry = await prompts({
             type: "confirm",
             name: "change",
@@ -311,7 +320,7 @@ async function promptReverbConfig(
           if (!retry.change) {
             chosenPort = candidatePort;
             log.dim(
-              `  Using ${candidatePort} anyway — stop the conflicting process before starting.`
+              `  Using ${candidatePort} anyway — stop the conflicting process before starting.`,
             );
           }
         } else {
@@ -364,7 +373,9 @@ async function addToGitignore(projectDir: string): Promise<void> {
     // Not cosmetic. If .orkestra is not ignored, the host-specific port config
     // is committed and pushed, and then travels to every other machine and CI
     // run that checks the project out. That is worth telling the user about.
-    log.warn(`Could not update ${gitignorePath}: ${err instanceof Error ? err.message : String(err)}`);
+    log.warn(
+      `Could not update ${gitignorePath}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     log.warn("The .orkestra directory will show up in git status and may be committed.");
   }
 }

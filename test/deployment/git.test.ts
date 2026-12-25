@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -210,7 +210,11 @@ describe("syncGitBranch", () => {
       git(app, "push", "-q", "origin", "main");
 
       // Now the host-specific edit. This is what must survive the deploy.
-      await writeFile(join(app, ".orkestra.yml"), "name: texel-api\nport: 8022\nreverbPort: 8822\n", "utf-8");
+      await writeFile(
+        join(app, ".orkestra.yml"),
+        "name: texel-api\nport: 8022\nreverbPort: 8822\n",
+        "utf-8",
+      );
 
       await syncGitBranch(app, "main", "reset");
 

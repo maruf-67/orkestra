@@ -1,4 +1,4 @@
-import { execa } from "execa";
+import { execa, type Options } from "execa";
 import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
@@ -15,9 +15,14 @@ export interface ExecResult {
 export async function run(
   command: string,
   args: string[] = [],
-  options: { cwd?: string; env?: Record<string, string>; sudo?: boolean; stdin?: string | "inherit" | "pipe" } = {}
+  options: {
+    cwd?: string;
+    env?: Record<string, string>;
+    sudo?: boolean;
+    stdin?: string | "inherit" | "pipe";
+  } = {},
 ): Promise<ExecResult> {
-  const execaOpts: any = {
+  const baseOptions: Options = {
     cwd: options.cwd,
     env: { ...process.env, ...options.env },
     reject: false,
@@ -25,55 +30,25 @@ export async function run(
     stderr: "pipe",
   };
 
-  if (typeof options.stdin === "string") {
-    execaOpts.input = options.stdin;
-  } else {
-    execaOpts.stdin = options.stdin ?? "inherit";
-  }
+  // `stdin` and `input` are mutually exclusive in execa's types; pick one.
+  const stdinOptions: Options =
+    typeof options.stdin === "string"
+      ? { input: options.stdin }
+      : { stdin: options.stdin ?? "inherit" };
+  const execaOpts: Options = { ...baseOptions, ...stdinOptions };
 
-  // Windows: no sudo, run directly.
+  // No shell on any platform. Execa resolves Windows `.cmd`/`.bat` shims to
+  // their full path and escapes arguments itself, so `shell: true` is neither
+  // required nor safe: it would let project-controlled values (domains, names,
+  // branches, paths) be interpreted by cmd.exe. On Unix, argv is passed
+  // straight to execve; previously `shell: platform.shell` broke arguments
+  // containing metacharacters (e.g. `git log --format=%an|||%s` silently
+  // recorded author "unknown") and exposed the same injection surface.
   //
-  // `shell: true` is required here and only here: Node cannot exec a `.cmd`
-  // shim directly, and npm/bun/gem on Windows are `.cmd` shims.
-  if (isWindows()) {
-    try {
-      const result = await execa(command, args, {
-        ...execaOpts,
-        shell: true,
-      });
-      return {
-        stdout: String(result.stdout ?? ""),
-        stderr: String(result.stderr ?? ""),
-        exitCode: result.exitCode ?? 1,
-      };
-    } catch (error) {
-      return {
-        stdout: "",
-        stderr: error instanceof Error ? error.message : String(error),
-        exitCode: 1,
-      };
-    }
-  }
-
-  // Unix: use sudo if needed.
-  //
-  // No shell. Execa passes `args` as an argv array straight to execve, so
-  // arguments are passed literally. Previously `shell: platform.shell` was set,
-  // which had two consequences:
-  //
-  //  - Correctness: any argument containing a shell metacharacter broke. Real
-  //    example: `git log -1 --format=%an|||%s` failed with
-  //    `/bin/sh: Syntax error: "|" unexpected`, so `getCurrentGitInfo()` silently
-  //    recorded author "unknown" and an empty message for every deployment.
-  //  - Security: arguments are built from project-controlled values (domains,
-  //    project names, paths, service names), so a shell would interpret them.
-  //
-  // Every call site passes a real binary plus an argv array, so nothing depended
-  // on shell expansion. The one place that genuinely wants a shell,
-  // `run("sh", ["-c", ...])` in utils/installer.ts, still works: `sh -c` is how
-  // you ask a shell to run a script.
-  const cmd = options.sudo ? "sudo" : command;
-  const cmdArgs = options.sudo ? [command, ...args] : args;
+  // The one place that genuinely wants a shell, `run("sh", ["-c", ...])` in
+  // utils/installer.ts, still works: `sh -c` explicitly asks for a shell.
+  const cmd = options.sudo && !isWindows() ? "sudo" : command;
+  const cmdArgs = options.sudo && !isWindows() ? [command, ...args] : args;
 
   try {
     const result = await execa(cmd, cmdArgs, execaOpts);
@@ -150,11 +125,10 @@ export async function sudoRemoveFile(filePath: string): Promise<void> {
 export async function which(command: string): Promise<string | null> {
   if (isWindows()) {
     const result = await execa("where.exe", [command], {
-      shell: true,
       reject: false,
     });
     if (result.exitCode === 0) {
-      return result.stdout.trim().split("\n")[0];
+      return result.stdout.trim().split(/\r?\n/)[0];
     }
   } else {
     // No shell on Unix: `command` is a literal tool name, and execing `which`

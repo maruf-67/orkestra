@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../utils/exec.js";
+import { requireGitBranchName } from "../config/enums.js";
 
 /**
  * Deployment-local files that must survive `git reset --hard`.
@@ -40,7 +41,7 @@ async function ensureResetExemptions(dir: string): Promise<void> {
     await writeFile(excludePath, "", "utf-8").catch(() => {});
   }
 
-  let current = "";
+  let current: string;
   try {
     current = await readFile(excludePath, "utf-8");
   } catch {
@@ -115,8 +116,9 @@ export async function getCurrentGitInfo(dir: string): Promise<GitInfo | null> {
 export async function syncGitBranch(
   dir: string,
   targetBranch: string = "main",
-  strategy: "reset" | "pull" = "reset"
+  strategy: "reset" | "pull" = "reset",
 ): Promise<{ previousCommit: string; currentCommit: string; updated: boolean }> {
+  targetBranch = requireGitBranchName(targetBranch);
   const initial = await getCurrentGitInfo(dir);
   const previousCommit = initial?.commit || "";
 

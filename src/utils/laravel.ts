@@ -27,7 +27,7 @@ export interface SyncLaravelResult {
  */
 export async function syncLaravelProject(
   dir: string,
-  options: SyncLaravelOptions
+  options: SyncLaravelOptions,
 ): Promise<SyncLaravelResult> {
   const projectDir = resolve(dir);
   const result: SyncLaravelResult = {
@@ -56,20 +56,25 @@ export async function syncLaravelProject(
               const prev = updated;
               updated = updated.replace(
                 /(octane:start(?:\s+--host=\S+)?)\s+--port=\d+/,
-                `$1 --port=${options.port}`
+                `$1 --port=${options.port}`,
               );
               if (prev !== updated) changed = true;
             } else if (!updated.includes("--port=")) {
               updated = updated.replace(
                 /octane:start(\s+--host=\S+)?/,
-                `octane:start$1 --port=${options.port}`
+                `octane:start$1 --port=${options.port}`,
               );
               changed = true;
             }
           }
 
           // Update artisan serve port
-          if (updated.includes("artisan serve") || (updated.includes("serve") && !updated.includes("reverb:start") && !updated.includes("octane:start"))) {
+          if (
+            updated.includes("artisan serve") ||
+            (updated.includes("serve") &&
+              !updated.includes("reverb:start") &&
+              !updated.includes("octane:start"))
+          ) {
             if (/--port[= ]\d+/.test(updated)) {
               const prev = updated;
               updated = updated.replace(/--port[= ]\d+/, `--port=${options.port}`);
@@ -83,29 +88,37 @@ export async function syncLaravelProject(
               const prev = updated;
               updated = updated.replace(
                 /(reverb:start(?:\s+--host=\S+)?)\s+--port=\d+/,
-                `$1 --port=${options.reverbPort}`
+                `$1 --port=${options.reverbPort}`,
               );
               if (prev !== updated) changed = true;
             } else if (!updated.includes("--port=")) {
               updated = updated.replace(
                 /reverb:start(\s+--host=\S+)?/,
-                `reverb:start$1 --port=${options.reverbPort}`
+                `reverb:start$1 --port=${options.reverbPort}`,
               );
               changed = true;
             }
           }
 
           // If reverbPort is configured and this is a concurrently command without reverb:start, inject it
-          if (options.reverbPort && updated.includes("concurrently") && !updated.includes("reverb:start")) {
+          if (
+            options.reverbPort &&
+            updated.includes("concurrently") &&
+            !updated.includes("reverb:start")
+          ) {
             const reverbCmd = `"php artisan reverb:start --host=0.0.0.0 --port=${options.reverbPort}"`;
             // Insert reverbCmd after octane:start or at the beginning of commands
             if (updated.includes("octane:start")) {
-              updated = updated.replace(/(["']php artisan octane:start[^"']*["'])/, `$1 ${reverbCmd}`);
+              updated = updated.replace(
+                /(["']php artisan octane:start[^"']*["'])/,
+                `$1 ${reverbCmd}`,
+              );
               if (updated.includes("--names=")) {
                 updated = updated.replace(/--names=([^\s]+)/, (_, names) => {
                   const parts = names.split(",");
                   if (!parts.includes("reverb")) {
-                    const insertIdx = parts.indexOf("octane") !== -1 ? parts.indexOf("octane") + 1 : 1;
+                    const insertIdx =
+                      parts.indexOf("octane") !== -1 ? parts.indexOf("octane") + 1 : 1;
                     parts.splice(insertIdx, 0, "reverb");
                   }
                   return `--names=${parts.join(",")}`;
@@ -121,7 +134,7 @@ export async function syncLaravelProject(
         for (const [key, value] of Object.entries(composer.scripts)) {
           if (Array.isArray(value)) {
             composer.scripts[key] = value.map((item) =>
-              typeof item === "string" ? updateScriptCmd(item) : item
+              typeof item === "string" ? updateScriptCmd(item) : item,
             );
           } else if (typeof value === "string") {
             composer.scripts[key] = updateScriptCmd(value);
@@ -156,10 +169,7 @@ export async function syncLaravelProject(
         }
 
         if (fullAddr !== newAddr) {
-          rrContent = rrContent.replace(
-            /address:\s*["']?[^"'\n]+["']?/,
-            `address: ${newAddr}`
-          );
+          rrContent = rrContent.replace(/address:\s*["']?[^"'\n]+["']?/, `address: ${newAddr}`);
           await writeFile(rrPath, rrContent, "utf-8");
           result.rrUpdated = true;
           log.dim(`  Updated .rr.yaml http.address to ${newAddr}`);
@@ -219,9 +229,7 @@ export async function syncLaravelProject(
   if (isPnpm) {
     const pnpmWorkspacePath = join(projectDir, "pnpm-workspace.yaml");
     try {
-      let content = existsSync(pnpmWorkspacePath)
-        ? await readFile(pnpmWorkspacePath, "utf-8")
-        : "";
+      let content = existsSync(pnpmWorkspacePath) ? await readFile(pnpmWorkspacePath, "utf-8") : "";
 
       let changed = false;
       if (!content.includes("allowBuilds:") && !content.includes("onlyBuiltDependencies:")) {
@@ -297,10 +305,7 @@ function lsofPidsOrEmpty(port: number | undefined): string {
 /**
  * Stops any lingering Laravel Octane or RoadRunner processes for the given project directory.
  */
-export async function cleanupLaravelProcesses(
-  projectDir: string,
-  port?: number
-): Promise<void> {
+export async function cleanupLaravelProcesses(projectDir: string, port?: number): Promise<void> {
   const resolvedDir = resolve(projectDir);
 
   // 1. Try stopping Octane gracefully if artisan exists
@@ -333,7 +338,9 @@ export async function cleanupLaravelProcesses(
         // so the value never reaches a command line.
         const cwd = readlinkOrEmpty(pid);
         if (cwd === resolvedDir) {
-          try { process.kill(pid, "SIGKILL"); } catch {}
+          try {
+            process.kill(pid, "SIGKILL");
+          } catch {}
         }
       } catch {}
     }
@@ -345,7 +352,9 @@ export async function cleanupLaravelProcesses(
         .filter((p) => !isNaN(p));
 
       for (const pid of portPids) {
-        try { process.kill(pid, "SIGKILL"); } catch {}
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {}
       }
     }
   } catch {}

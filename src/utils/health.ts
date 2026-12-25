@@ -215,7 +215,9 @@ export class HealthMonitor {
       let execArgs = [...command.args];
 
       const explicitStartCommand = !!config?.startCommand;
-      const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some(b => execCmd.startsWith(b));
+      const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some((b) =>
+        execCmd.startsWith(b),
+      );
 
       if (!explicitStartCommand && needsExec) {
         try {
@@ -228,7 +230,10 @@ export class HealthMonitor {
           } else if (existsSync(resolve(projectPath, "yarn.lock"))) {
             execArgs = ["--", execCmd, ...execArgs];
             execCmd = "yarn";
-          } else if (existsSync(resolve(projectPath, "bun.lockb")) || existsSync(resolve(projectPath, "bun.lock"))) {
+          } else if (
+            existsSync(resolve(projectPath, "bun.lockb")) ||
+            existsSync(resolve(projectPath, "bun.lock"))
+          ) {
             execArgs = [execCmd, ...execArgs];
             execCmd = "bun";
           }
@@ -293,7 +298,6 @@ export class HealthMonitor {
 
       // Reset restart attempts on successful start
       this.restartAttempts.set(projectPath, 0);
-
     } catch (error) {
       writeLog(projectPath, basename(projectPath), {
         timestamp: new Date(),
@@ -315,14 +319,26 @@ export class HealthMonitor {
 async function getStartCommand(
   dir: string,
   frameworkName: string,
-  config?: any
+  config?: { startCommand?: string } | null,
 ): Promise<{ cmd: string; args: string[] } | null> {
   if (config?.startCommand) {
     const parts = config.startCommand.split(/\s+/);
     return { cmd: parts[0], args: parts.slice(1) };
   }
 
-  if (["node.js", "next.js", "nuxt", "express", "fastify", "vite", "remix", "astro", "sveltekit"].includes(frameworkName)) {
+  if (
+    [
+      "node.js",
+      "next.js",
+      "nuxt",
+      "express",
+      "fastify",
+      "vite",
+      "remix",
+      "astro",
+      "sveltekit",
+    ].includes(frameworkName)
+  ) {
     try {
       const pkg = JSON.parse(await readFile(resolve(dir, "package.json"), "utf-8"));
       const scripts = pkg.scripts || {};

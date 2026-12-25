@@ -28,9 +28,7 @@ export class BinaryResolutionError extends Error {
     readonly reason: string,
     readonly hint: string,
   ) {
-    super(
-      `Cannot resolve "${tool}" to a real executable: ${reason}. ${hint}`,
-    );
+    super(`Cannot resolve "${tool}" to a real executable: ${reason}. ${hint}`);
     this.name = "BinaryResolutionError";
   }
 }

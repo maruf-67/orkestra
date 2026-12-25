@@ -41,6 +41,7 @@ export class HostsFileProvider implements HostsProvider {
       if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return "";
       throw new Error(
         `Could not read ${platform.hostsFile}: ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
       );
     }
   }
@@ -75,7 +76,10 @@ export class HostsFileProvider implements HostsProvider {
   async remove(domain: string): Promise<void> {
     const content = await this.readHosts();
     const target = domain.toLowerCase();
-    const newContent = content.split("\n").filter((line) => !lineMapsDomain(line, target)).join("\n");
+    const newContent = content
+      .split("\n")
+      .filter((line) => !lineMapsDomain(line, target))
+      .join("\n");
     await this.writeHosts(newContent);
   }
 

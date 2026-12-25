@@ -22,7 +22,13 @@ export interface ApplicationDetection {
   defaultPort: number;
   buildCommand?: string;
   startCommand?: string;
-  capabilities: Record<string, any>;
+  capabilities: {
+    hasOctane?: boolean;
+    octaneServer?: "roadrunner" | "swoole" | "frankenphp" | "none";
+    hasReverb?: boolean;
+    hasQueue?: boolean;
+    [key: string]: unknown;
+  };
 }
 
 export interface ServiceDefinition {
@@ -66,8 +72,14 @@ export interface ApplicationProvider {
   installDependencies(context: DeploymentContext): Promise<{ durationMs: number; output: string }>;
   build(context: DeploymentContext): Promise<{ durationMs: number; output: string }>;
   prepare(context: DeploymentContext): Promise<{ output?: string }>;
-  services(context: DeploymentContext, detection: ApplicationDetection): Promise<ServiceDefinition[]>;
+  services(
+    context: DeploymentContext,
+    detection: ApplicationDetection,
+  ): Promise<ServiceDefinition[]>;
   proxy(context: DeploymentContext, detection: ApplicationDetection): Promise<ProxyDefinition[]>;
-  healthChecks(context: DeploymentContext, detection: ApplicationDetection): Promise<HealthCheckDefinition[]>;
+  healthChecks(
+    context: DeploymentContext,
+    detection: ApplicationDetection,
+  ): Promise<HealthCheckDefinition[]>;
   rollback(context: DeploymentContext): Promise<void>;
 }

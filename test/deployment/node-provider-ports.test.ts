@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { NuxtProvider } from "../../src/deployment/providers/nuxt/provider.js";
 import { NextjsProvider } from "../../src/deployment/providers/nextjs/provider.js";
-import type { DeploymentContext, ApplicationDetection } from "../../src/deployment/providers/types.js";
+import type {
+  DeploymentContext,
+  ApplicationDetection,
+} from "../../src/deployment/providers/types.js";
 import type { OrkestraConfig } from "../../src/config/schema.js";
 
 /**

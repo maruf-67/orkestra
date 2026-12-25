@@ -4,40 +4,40 @@ Complete reference for all Orkestra commands and options.
 
 ## Commands Overview
 
-| Command | Description |
-|---------|-------------|
-| `orkestra init` | Initialize and register project |
-| `orkestra up` | Start dev server |
-| `orkestra down` | Stop dev server or pause deployed systemd services |
-| `orkestra restart` | Restart dev server |
-| `orkestra status` | Show project status |
-| `orkestra logs` | View server logs |
-| `orkestra shell` | Open shell with env vars |
-| `orkestra start` | Start production server (build + start) |
-| `orkestra remove` | Remove project completely |
-| `orkestra list` | List all projects |
-| `orkestra doctor` | Check system capabilities |
-| `orkestra check` | Validate configuration and check for issues |
-| `orkestra inspect` | Inspect project topology, runtimes, ports, databases |
-| `orkestra open` | Open project in browser |
-| `orkestra db` | Database management |
-| `orkestra env` | Environment variable management |
-| `orkestra docker` | Docker compose management |
-| `orkestra share` | Share project publicly via tunnel |
-| `orkestra completions` | Generate shell completions |
+| Command                | Description                                                          |
+| ---------------------- | -------------------------------------------------------------------- |
+| `orkestra init`        | Initialize and register project                                      |
+| `orkestra up`          | Start dev server                                                     |
+| `orkestra down`        | Stop dev server or pause deployed systemd services                   |
+| `orkestra restart`     | Restart dev server                                                   |
+| `orkestra status`      | Show project status                                                  |
+| `orkestra logs`        | View server logs                                                     |
+| `orkestra shell`       | Open shell with env vars                                             |
+| `orkestra start`       | Start production server (build by default; `--no-build` skips build) |
+| `orkestra remove`      | Remove project completely                                            |
+| `orkestra list`        | List all projects                                                    |
+| `orkestra doctor`      | Check system capabilities                                            |
+| `orkestra check`       | Validate configuration and check for issues                          |
+| `orkestra inspect`     | Inspect project topology, runtimes, ports, databases                 |
+| `orkestra open`        | Open project in browser                                              |
+| `orkestra db`          | Database management                                                  |
+| `orkestra env`         | Environment variable management                                      |
+| `orkestra docker`      | Docker compose management                                            |
+| `orkestra share`       | Share project publicly via tunnel                                    |
+| `orkestra completions` | Generate shell completions                                           |
 
 ### Production deployment
 
-| Command | Description |
-|---------|-------------|
-| `orkestra deploy` | Full deployment: git sync, dependencies, build, systemd, Caddy, health checks |
+| Command             | Description                                                                     |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `orkestra deploy`   | Full deployment: git sync, dependencies, build, systemd, Caddy, health checks   |
 | `orkestra redeploy` | Redeploy without port/Caddy changes: git sync, install, optimize/build, restart |
-| `orkestra services` | Live status of application and system services |
-| `orkestra monitor` | Real-time system, infrastructure, and systemd observability |
-| `orkestra rollback` | Roll back to the previous or a specific commit |
-| `orkestra audit` | Security audit: secrets/PII, injection, CVE |
-| `orkestra security` | Alias for `audit` |
-| `orkestra mcp` | Start the Model Context Protocol server for AI assistants |
+| `orkestra services` | Live status of application and system services                                  |
+| `orkestra monitor`  | Real-time system, infrastructure, and systemd observability                     |
+| `orkestra rollback` | Roll back to the previous or a specific commit                                  |
+| `orkestra audit`    | Security audit: secrets/PII, injection, CVE                                     |
+| `orkestra security` | Alias for `audit`                                                               |
+| `orkestra mcp`      | Start the Model Context Protocol server for AI assistants                       |
 
 > **Port safety.** `deploy` and `redeploy` read the authoritative port and domain
 > from `~/.orkestra/state.json` and preserve them across `git reset --hard`. Both
@@ -56,13 +56,13 @@ orkestra init [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `-d, --dir <path>` | Project directory |
-| `--domain <domain>` | Domain name (default: `<name>.dev.com`) |
-| `--port <port>` | Dev server port |
-| `--proxy <proxy>` | Proxy provider (caddy, apache, nginx) |
-| `-y, --yes` | Skip prompts, use defaults (for CI/CD) |
+| Flag                | Description                                          |
+| ------------------- | ---------------------------------------------------- |
+| `-d, --dir <path>`  | Project directory                                    |
+| `--domain <domain>` | Domain name (default: `<name>.dev.com`)              |
+| `--port <port>`     | Dev server port                                      |
+| `--proxy <proxy>`   | Proxy provider (auto, caddy, apache, nginx, traefik) |
+| `-y, --yes`         | Skip prompts, use defaults (for CI/CD)               |
 
 ### Examples
 
@@ -98,12 +98,12 @@ orkestra up [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `-d, --dir <path>` | Project directory |
-| `--port <port>` | Dev server port |
+| Flag               | Description                       |
+| ------------------ | --------------------------------- |
+| `-d, --dir <path>` | Project directory                 |
+| `--port <port>`    | Dev server port                   |
 | `-f, --foreground` | Run in foreground (direct output) |
-| `-a, --all` | Start all registered projects |
+| `-a, --all`        | Start all registered projects     |
 
 ### Examples
 
@@ -140,10 +140,10 @@ orkestra down [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `-d, --dir <path>` | Project directory |
-| `-a, --all` | Stop all running servers |
+| Flag               | Description              |
+| ------------------ | ------------------------ |
+| `-d, --dir <path>` | Project directory        |
+| `-a, --all`        | Stop all running servers |
 
 ### Examples
 
@@ -167,11 +167,11 @@ orkestra status [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `--json` | Output as JSON |
-| `-v, --verbose` | Show detailed information |
-| `-w, --watch` | Auto-refresh every 2 seconds |
+| Flag            | Description                  |
+| --------------- | ---------------------------- |
+| `--json`        | Output as JSON               |
+| `-v, --verbose` | Show detailed information    |
+| `-w, --watch`   | Auto-refresh every 2 seconds |
 
 ### Examples
 
@@ -218,14 +218,14 @@ orkestra logs [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `-d, --dir <path>` | Project directory |
-| `-f, --follow` | Follow logs in real-time |
-| `--since <time>` | Show logs since (e.g., 5m, 1h, 2d) |
-| `--stream <stream>` | Filter by stream (stdout, stderr) |
-| `-n, --limit <number>` | Number of recent entries |
-| `-l, --list` | List available log files |
+| Flag                   | Description                        |
+| ---------------------- | ---------------------------------- |
+| `-d, --dir <path>`     | Project directory                  |
+| `-f, --follow`         | Follow logs in real-time           |
+| `--since <time>`       | Show logs since (e.g., 5m, 1h, 2d) |
+| `--stream <stream>`    | Filter by stream (stdout, stderr)  |
+| `-n, --limit <number>` | Number of recent entries           |
+| `-l, --list`           | List available log files           |
 
 ### Examples
 
@@ -261,21 +261,21 @@ orkestra shell [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag               | Description       |
+| ------------------ | ----------------- |
 | `-d, --dir <path>` | Project directory |
 
 ### Environment Variables Set
 
-| Variable | Description |
-|----------|-------------|
-| `ORKESTRA_PROJECT` | Project name |
-| `ORKESTRA_DIR` | Project directory |
-| `ORKESTRA_DOMAIN` | Project domain |
-| `ORKESTRA_PORT` | Dev server port |
-| `ORKESTRA_FRAMEWORK` | Detected framework |
-| `ORKESTRA_PROXY` | Proxy provider |
-| `ORKESTRA_PID` | Server PID (if running) |
+| Variable                 | Description              |
+| ------------------------ | ------------------------ |
+| `ORKESTRA_PROJECT`       | Project name             |
+| `ORKESTRA_DIR`           | Project directory        |
+| `ORKESTRA_DOMAIN`        | Project domain           |
+| `ORKESTRA_PORT`          | Dev server port          |
+| `ORKESTRA_FRAMEWORK`     | Detected framework       |
+| `ORKESTRA_PROXY`         | Proxy provider           |
+| `ORKESTRA_PID`           | Server PID (if running)  |
 | `ORKESTRA_START_COMMAND` | Configured start command |
 
 ### Example
@@ -299,8 +299,8 @@ orkestra remove [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag               | Description       |
+| ------------------ | ----------------- |
 | `-d, --dir <path>` | Project directory |
 
 ### What It Removes
@@ -353,8 +353,8 @@ orkestra open [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag               | Description       |
+| ------------------ | ----------------- |
 | `-d, --dir <path>` | Project directory |
 
 ---
@@ -369,8 +369,8 @@ orkestra completions [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag              | Description                              |
+| ----------------- | ---------------------------------------- |
 | `--shell <shell>` | Shell type (zsh, bash, fish, powershell) |
 
 ### Examples
@@ -401,11 +401,11 @@ orkestra db [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag                    | Description                |
+| ----------------------- | -------------------------- |
 | `-a, --action <action>` | Action: list, create, drop |
-| `-n, --name <name>` | Database name |
-| `-d, --dir <path>` | Project directory |
+| `-n, --name <name>`     | Database name              |
+| `-d, --dir <path>`      | Project directory          |
 
 ### Examples
 
@@ -441,11 +441,11 @@ orkestra env [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
-| `-s, --set <key=value>` | Set a variable |
-| `-g, --get <key>` | Get a variable |
-| `-d, --dir <path>` | Project directory |
+| Flag                    | Description       |
+| ----------------------- | ----------------- |
+| `-s, --set <key=value>` | Set a variable    |
+| `-g, --get <key>`       | Get a variable    |
+| `-d, --dir <path>`      | Project directory |
 
 ### Examples
 
@@ -484,10 +484,10 @@ orkestra docker [options]
 
 ### Options
 
-| Flag | Description |
-|------|-------------|
+| Flag                    | Description                    |
+| ----------------------- | ------------------------------ |
 | `-a, --action <action>` | Action: list, up, down, status |
-| `-d, --dir <path>` | Project directory |
+| `-d, --dir <path>`      | Project directory              |
 
 ### Examples
 

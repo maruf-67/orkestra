@@ -23,7 +23,7 @@ interface StartOptions {
 async function getProductionCommand(
   dir: string,
   frameworkName: string,
-  config?: OrkestraConfig | null
+  config?: OrkestraConfig | null,
 ): Promise<{ cmd: string; args: string[] } | null> {
   if (config?.startCommand) {
     const parts = config.startCommand.split(/\s+/);
@@ -41,7 +41,19 @@ async function getProductionCommand(
     }
   }
 
-  if (["next.js", "nuxt", "node.js", "express", "fastify", "remix", "vite", "astro", "sveltekit"].includes(frameworkName)) {
+  if (
+    [
+      "next.js",
+      "nuxt",
+      "node.js",
+      "express",
+      "fastify",
+      "remix",
+      "vite",
+      "astro",
+      "sveltekit",
+    ].includes(frameworkName)
+  ) {
     try {
       const pkg = JSON.parse(await readFile(resolve(dir, "package.json"), "utf-8"));
       const scripts = pkg.scripts || {};
@@ -63,9 +75,10 @@ export async function start(options: StartOptions) {
   if (options.project) {
     const { listProjects } = await import("../state/store.js");
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error("Project not found: " + options.project);
@@ -80,7 +93,7 @@ export async function start(options: StartOptions) {
   const config = await loadConfig(projectDir);
   const existing = await getProject(projectDir);
 
-  if (existing?.pid && await isProcessAlive(existing.pid)) {
+  if (existing?.pid && (await isProcessAlive(existing.pid))) {
     log.warn("Server already running (PID: " + existing.pid + ")");
     log.info("URL: https://" + existing.domain);
     return;
@@ -156,7 +169,7 @@ export async function start(options: StartOptions) {
 
   // Port injection for direct php artisan commands
   if (framework.name === "laravel" && execCmd === "php" && execArgs.includes("artisan")) {
-    const hasPort = execArgs.some(arg => arg.includes("--port"));
+    const hasPort = execArgs.some((arg) => arg.includes("--port"));
     if (!hasPort && port) {
       execArgs.push(`--port=${port}`);
     }
@@ -180,7 +193,10 @@ export async function start(options: StartOptions) {
       } else if (existsSync(resolve(projectDir, "yarn.lock"))) {
         buildCmd = "yarn";
         buildArgs = ["run", "build"];
-      } else if (existsSync(resolve(projectDir, "bun.lockb")) || existsSync(resolve(projectDir, "bun.lock"))) {
+      } else if (
+        existsSync(resolve(projectDir, "bun.lockb")) ||
+        existsSync(resolve(projectDir, "bun.lock"))
+      ) {
         buildCmd = "bun";
         buildArgs = ["run", "build"];
       } else {
@@ -206,7 +222,9 @@ export async function start(options: StartOptions) {
     }
   }
 
-  const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some(b => execCmd.startsWith(b));
+  const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some((b) =>
+    execCmd.startsWith(b),
+  );
   if (needsExec) {
     try {
       const { existsSync } = await import("node:fs");
@@ -217,7 +235,10 @@ export async function start(options: StartOptions) {
       } else if (existsSync(resolve(projectDir, "yarn.lock"))) {
         execArgs = ["--", execCmd, ...execArgs];
         execCmd = "yarn";
-      } else if (existsSync(resolve(projectDir, "bun.lockb")) || existsSync(resolve(projectDir, "bun.lock"))) {
+      } else if (
+        existsSync(resolve(projectDir, "bun.lockb")) ||
+        existsSync(resolve(projectDir, "bun.lock"))
+      ) {
         execArgs = [execCmd, ...execArgs];
         execCmd = "bun";
       } else {
@@ -237,7 +258,7 @@ export async function start(options: StartOptions) {
   const logPath = getLogPath(projectDir, projectName);
 
   const { isCommandAvailable } = await import("../utils/exec.js");
-  if (!await isCommandAvailable(execCmd)) {
+  if (!(await isCommandAvailable(execCmd))) {
     serverSpin.fail("Command not found: " + execCmd);
     log.error("Cannot start server: " + execCmd + " is not installed.");
     process.exit(1);
@@ -264,13 +285,18 @@ export async function start(options: StartOptions) {
       try {
         const { execSync } = await import("node:child_process");
         const miseEnv = execSync("mise env", { encoding: "utf-8", stdio: "pipe" });
-        const lines = miseEnv.split("\n").filter(line => line.startsWith("export ") || line.includes("="));
+        const lines = miseEnv
+          .split("\n")
+          .filter((line) => line.startsWith("export ") || line.includes("="));
         for (const line of lines) {
           const cleaned = line.replace(/^export\s+/, "");
           const eqIndex = cleaned.indexOf("=");
           if (eqIndex > 0) {
             const key = cleaned.substring(0, eqIndex).trim();
-            const value = cleaned.substring(eqIndex + 1).trim().replace(/^['"]|['"]$/g, "");
+            const value = cleaned
+              .substring(eqIndex + 1)
+              .trim()
+              .replace(/^['"]|['"]$/g, "");
             env[key] = value;
           }
         }

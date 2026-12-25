@@ -23,8 +23,8 @@ function harness(opts: {
 }) {
   const calls: RunCall[] = [];
 
-  vi.spyOn(exec, "isCommandAvailable").mockImplementation(
-    async (cmd: string) => (cmd === "mise" ? opts.miseAvailable : true),
+  vi.spyOn(exec, "isCommandAvailable").mockImplementation(async (cmd: string) =>
+    cmd === "mise" ? opts.miseAvailable : true,
   );
 
   vi.spyOn(exec, "run").mockImplementation(async (cmd: string, args: string[] = []) => {
@@ -44,15 +44,17 @@ function harness(opts: {
           exitCode: 1,
         };
       }
-      return { stdout: `${r.out ?? `/mise/installs/${tool}/8.4/bin/${tool}`}\n`, stderr: "", exitCode: 0 };
+      return {
+        stdout: `${r.out ?? `/mise/installs/${tool}/8.4/bin/${tool}`}\n`,
+        stderr: "",
+        exitCode: 0,
+      };
     }
 
     return { stdout: "", stderr: "", exitCode: 0 };
   });
 
-  vi.spyOn(exec, "which").mockImplementation(
-    async (cmd: string) => opts.systemPath?.[cmd] ?? "",
-  );
+  vi.spyOn(exec, "which").mockImplementation(async (cmd: string) => opts.systemPath?.[cmd] ?? "");
 
   return calls;
 }
@@ -92,7 +94,9 @@ describe("binary resolution", () => {
     await resolveBinaries("/srv/app");
 
     // Without this, `mise which` reports project tools as inactive.
-    expect(calls.some((c) => c.cmd === "mise" && c.args[0] === "trust" && c.args[1] === "/srv/app")).toBe(true);
+    expect(
+      calls.some((c) => c.cmd === "mise" && c.args[0] === "trust" && c.args[1] === "/srv/app"),
+    ).toBe(true);
   });
 
   it("can be told not to trust the project directory", async () => {
@@ -128,7 +132,9 @@ describe("binary resolution", () => {
   it("throws when neither mise nor the system can supply php", async () => {
     harness({ miseAvailable: true, miseWhich: { ...ALL_OK, php: { ok: false } }, systemPath: {} });
 
-    await expect(resolveBinaries("/srv/app")).rejects.toThrow(/no php was found on the system PATH/);
+    await expect(resolveBinaries("/srv/app")).rejects.toThrow(
+      /no php was found on the system PATH/,
+    );
   });
 
   it("throws when mise is absent and php is not installed", async () => {
@@ -174,7 +180,10 @@ describe("binary resolution", () => {
   it("uses the first line only when mise prints several candidates", async () => {
     harness({
       miseAvailable: true,
-      miseWhich: { ...ALL_OK, php: { ok: true, out: "/mise/php/8.4/bin/php\n/mise/php/8.3/bin/php" } },
+      miseWhich: {
+        ...ALL_OK,
+        php: { ok: true, out: "/mise/php/8.4/bin/php\n/mise/php/8.3/bin/php" },
+      },
     });
 
     const result = await resolveBinaries("/srv/app");

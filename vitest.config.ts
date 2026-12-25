@@ -16,10 +16,7 @@ export default defineConfig({
       all: true,
 
       include: ["src/**/*.ts"],
-      exclude: [
-        "src/**/types.ts",
-        "src/index.ts",
-      ],
+      exclude: ["src/**/types.ts", "src/index.ts"],
 
       reporter: ["text", "html"],
       reportsDirectory: "coverage",
@@ -45,10 +42,10 @@ export default defineConfig({
       // higher standard individually — see test/deployment/pipeline.test.ts
       // (100% statements) and test/deployment/git.test.ts (93.75%).
       thresholds: {
-        statements: 36,
-        branches: 33,
-        functions: 38,
-        lines: 36,
+        statements: 43,
+        branches: 39,
+        functions: 44,
+        lines: 44,
       },
     },
   },

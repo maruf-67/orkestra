@@ -72,7 +72,14 @@ vi.mock("../../src/utils/exec.js", async (importOriginal) => {
   return { ...actual, isCommandAvailable: h.isCommandAvailable };
 });
 vi.mock("../../src/utils/logger.js", () => ({
-  log: { plain: vi.fn(), info: vi.fn(), dim: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() },
+  log: {
+    plain: vi.fn(),
+    info: vi.fn(),
+    dim: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+  },
   heading: vi.fn(),
   spinner: () => ({ start: vi.fn(), stop: vi.fn(), succeed: vi.fn(), fail: vi.fn() }),
 }));
@@ -85,7 +92,13 @@ let exitSpy: ReturnType<typeof vi.spyOn>;
 const CHILD_PID = 24680;
 
 function fakeChild() {
-  return { pid: CHILD_PID, unref: vi.fn(), stdout: { on: vi.fn() }, stderr: { on: vi.fn() }, on: vi.fn() };
+  return {
+    pid: CHILD_PID,
+    unref: vi.fn(),
+    stdout: { on: vi.fn() },
+    stderr: { on: vi.fn() },
+    on: vi.fn(),
+  };
 }
 
 const spawnEnv = () => h.spawn.mock.calls[0][2].env as Record<string, string>;
@@ -109,8 +122,11 @@ beforeEach(async () => {
   );
 
   h.getProject.mockResolvedValue({
-    name: "texel-api", path: dir, domain: "api.texelbd.com",
-    port: 8022, framework: "next.js",
+    name: "texel-api",
+    path: dir,
+    domain: "api.texelbd.com",
+    port: 8022,
+    framework: "next.js",
   });
   h.listProjects.mockResolvedValue([]);
   h.loadConfig.mockResolvedValue({ name: "texel-api", domain: "api.texelbd.com" });
@@ -188,15 +204,15 @@ describe("port conflict", () => {
 
   it("re-points the proxy and persists the new port", async () => {
     h.loadConfig.mockResolvedValue({
-      name: "texel-api", proxy: { provider: "caddy" }, startCommand: "next start",
+      name: "texel-api",
+      proxy: { provider: "caddy" },
+      startCommand: "next start",
     });
 
     await start({ dir });
 
     expect(h.proxyUnregister).toHaveBeenCalledWith("api.texelbd.com");
-    expect(h.proxyRegister).toHaveBeenCalledWith(
-      expect.objectContaining({ port: 8023 }),
-    );
+    expect(h.proxyRegister).toHaveBeenCalledWith(expect.objectContaining({ port: 8023 }));
     expect(h.updateProjectPort).toHaveBeenCalledWith(dir, 8023);
   });
 
@@ -317,8 +333,12 @@ describe("process state", () => {
 
   it("returns without spawning when already running", async () => {
     h.getProject.mockResolvedValue({
-      name: "texel-api", path: dir, domain: "api.texelbd.com",
-      port: 8022, framework: "next.js", pid: 999,
+      name: "texel-api",
+      path: dir,
+      domain: "api.texelbd.com",
+      port: 8022,
+      framework: "next.js",
+      pid: 999,
     });
     h.isProcessAlive.mockResolvedValue(true);
 

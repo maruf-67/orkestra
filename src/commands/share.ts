@@ -1,6 +1,7 @@
 import { resolve, basename } from "node:path";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { log, heading, spinner } from "../utils/logger.js";
@@ -48,7 +49,14 @@ async function saveSessions(sessions: Record<string, ShareSession>): Promise<voi
   if (!existsSync(dir)) {
     await mkdir(dir, { recursive: true });
   }
-  await writeFile(SESSION_FILE, JSON.stringify(sessions, null, 2), "utf-8");
+  const tmpPath = `${SESSION_FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  try {
+    await writeFile(tmpPath, JSON.stringify(sessions, null, 2), "utf-8");
+    await rename(tmpPath, SESSION_FILE);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => {});
+    throw error;
+  }
 }
 
 export async function share(options: ShareOptions) {
@@ -76,9 +84,10 @@ export async function share(options: ShareOptions) {
   let projectDir: string;
   if (options.project) {
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);
@@ -95,7 +104,7 @@ export async function share(options: ShareOptions) {
   const projectName = config?.name || basename(projectDir);
 
   // Auto-start server if not running
-  if (!project?.pid || !await isProcessAlive(project.pid)) {
+  if (!project?.pid || !(await isProcessAlive(project.pid))) {
     log.info("Project server not running. Starting...");
 
     const framework = await detectFramework(projectDir);
@@ -133,11 +142,17 @@ export async function share(options: ShareOptions) {
         }
 
         if (options.json) {
-          log.plain(JSON.stringify({
-            project: projectName,
-            publicUrl: status.publicUrl,
-            alreadyRunning: true,
-          }, null, 2));
+          log.plain(
+            JSON.stringify(
+              {
+                project: projectName,
+                publicUrl: status.publicUrl,
+                alreadyRunning: true,
+              },
+              null,
+              2,
+            ),
+          );
         }
         return;
       }
@@ -223,18 +238,23 @@ export async function share(options: ShareOptions) {
 
     // JSON output
     if (options.json) {
-      log.plain(JSON.stringify({
-        project: projectName,
-        localUrl: `https://${project.domain}`,
-        publicUrl: session.publicUrl,
-        provider: provider.name,
-        pid: session.pid,
-      }, null, 2));
+      log.plain(
+        JSON.stringify(
+          {
+            project: projectName,
+            localUrl: `https://${project.domain}`,
+            publicUrl: session.publicUrl,
+            provider: provider.name,
+            pid: session.pid,
+          },
+          null,
+          2,
+        ),
+      );
     }
 
     log.dim("Stop with: orkestra share --stop");
     log.dim("View status: orkestra share --status");
-
   } catch (error) {
     tunnelSpin.fail(`Failed to create tunnel: ${error}`);
     process.exit(1);
@@ -247,9 +267,10 @@ async function stopShare(options: ShareOptions) {
   let projectDir: string;
   if (options.project) {
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);
@@ -319,9 +340,10 @@ async function showUrl(options: ShareOptions) {
   let projectDir: string;
   if (options.project) {
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);

@@ -27,17 +27,27 @@ const macosConfig: PlatformConfig = {
   shellArgs: ["-c"],
   configDir: join(homedir(), ".orkestra"),
   caddyConfigDir: join(homedir(), "Library", "Application Support", "Caddy"),
-  caddyReloadCmd: ["caddy", "reload", "--config", join(homedir(), "Library", "Application Support", "Caddy", "Caddyfile")],
+  caddyReloadCmd: [
+    "caddy",
+    "reload",
+    "--config",
+    join(homedir(), "Library", "Application Support", "Caddy", "Caddyfile"),
+  ],
   serviceManager: "launchctl",
 };
 
 const windowsConfig: PlatformConfig = {
   hostsFile: "C:\\Windows\\System32\\drivers\\etc\\hosts",
   shell: "powershell.exe",
-  shellArgs: ["-NoExit", "-Command"],  // -NoExit keeps window open for interactive use
+  shellArgs: ["-NoExit", "-Command"], // -NoExit keeps window open for interactive use
   configDir: join(homedir(), ".orkestra"),
   caddyConfigDir: join(homedir(), "AppData", "Roaming", "Caddy"),
-  caddyReloadCmd: ["caddy", "reload", "--config", join(homedir(), "AppData", "Roaming", "Caddy", "Caddyfile")],
+  caddyReloadCmd: [
+    "caddy",
+    "reload",
+    "--config",
+    join(homedir(), "AppData", "Roaming", "Caddy", "Caddyfile"),
+  ],
   serviceManager: "sc",
 };
 

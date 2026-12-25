@@ -14,7 +14,7 @@ const allProviders: ProxyProvider[] = [
 export async function detectProxy(preferred?: string): Promise<ProxyProvider | null> {
   if (preferred && preferred !== "auto") {
     const provider = allProviders.find((p) => p.name === preferred);
-    if (provider && await provider.detect()) {
+    if (provider && (await provider.detect())) {
       return provider;
     }
     return null;

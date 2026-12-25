@@ -27,10 +27,7 @@ export async function db(options: DbOptions) {
       results.push([db.name, db.detected ? "✓" : "✗", db.command || ""]);
     }
 
-    table([
-      ["Name", "Detected", "Command"],
-      ...results,
-    ]);
+    table([["Name", "Detected", "Command"], ...results]);
 
     log.plain("");
     log.dim("Commands:");

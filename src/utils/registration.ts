@@ -43,7 +43,9 @@ export interface RegistrationResult {
  */
 async function readJsonIfPresent(
   path: string,
-): Promise<{ ok: true; value: any } | { ok: false; reason: "missing" | "invalid" }> {
+): Promise<
+  { ok: true; value: Record<string, unknown> } | { ok: false; reason: "missing" | "invalid" }
+> {
   let raw: string;
   try {
     raw = await readFile(path, "utf-8");
@@ -51,22 +53,41 @@ async function readJsonIfPresent(
     return { ok: false, reason: "missing" };
   }
   try {
-    return { ok: true, value: JSON.parse(raw) };
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new Error("expected a JSON object");
+    }
+    return { ok: true, value: parsed as Record<string, unknown> };
   } catch (err) {
     log.warn(
       `Could not parse ${path}: ${err instanceof Error ? err.message : String(err)}. ` +
-      `Port detection will fall back to a default, which may differ from the intended port.`,
+        `Port detection will fall back to a default, which may differ from the intended port.`,
     );
     return { ok: false, reason: "invalid" };
   }
 }
 
-export async function detectPortFromProject(dir: string, frameworkName: string): Promise<number | null> {
+export async function detectPortFromProject(
+  dir: string,
+  frameworkName: string,
+): Promise<number | null> {
   // Try package.json scripts
-  if (["node.js", "next.js", "nuxt", "express", "fastify", "vite", "remix", "astro", "sveltekit"].includes(frameworkName)) {
+  if (
+    [
+      "node.js",
+      "next.js",
+      "nuxt",
+      "express",
+      "fastify",
+      "vite",
+      "remix",
+      "astro",
+      "sveltekit",
+    ].includes(frameworkName)
+  ) {
     const parsed = await readJsonIfPresent(resolve(dir, "package.json"));
     if (parsed.ok) {
-      const pkg = parsed.value;
+      const pkg = parsed.value as { scripts?: Record<string, string> };
       const devScript = pkg?.scripts?.dev || pkg?.scripts?.start || "";
       // Match --port=3007, --port 3007, -p 3007, -p3007
       const portMatch = String(devScript).match(/(?:--port=?|-p)\s*(\d+)/);
@@ -80,7 +101,7 @@ export async function detectPortFromProject(dir: string, frameworkName: string):
   if (frameworkName === "laravel") {
     const parsed = await readJsonIfPresent(resolve(dir, "composer.json"));
     if (parsed.ok) {
-      const composer = parsed.value ?? {};
+      const composer = parsed.value as { scripts?: Record<string, unknown> };
       const scripts = composer.scripts || {};
       const allScriptStrings: string[] = [];
 
@@ -137,7 +158,7 @@ export async function detectPortFromProject(dir: string, frameworkName: string):
  */
 export async function registerProjectAuto(
   dir: string,
-  options?: RegistrationOptions
+  options?: RegistrationOptions,
 ): Promise<RegistrationResult> {
   const projectDir = resolve(dir);
 
@@ -171,9 +192,10 @@ export async function registerProjectAuto(
   // If an explicit --port was given, use it verbatim: the OS may still show it
   // in use because this same project is shutting down, so only allocation to
   // *other* projects is checked.
-  const detectedPort = options?.port || config?.port
-    ? undefined
-    : (await detectPortFromProject(projectDir, framework?.name || "")) ?? framework?.port;
+  const detectedPort =
+    options?.port || config?.port
+      ? undefined
+      : ((await detectPortFromProject(projectDir, framework?.name || "")) ?? framework?.port);
 
   let { port } = selectDevPort({
     cliPort: options?.port,
@@ -199,7 +221,8 @@ export async function registerProjectAuto(
   await hosts.add(domain);
 
   // Detect and configure proxy
-  const proxyPref = options?.proxy || (typeof config?.proxy === "object" ? config.proxy.provider : config?.proxy);
+  const proxyPref =
+    options?.proxy || (typeof config?.proxy === "object" ? config.proxy.provider : config?.proxy);
   let proxy = await detectProxy(proxyPref);
 
   if (proxy) {
@@ -232,15 +255,14 @@ export async function registerProjectAuto(
 
   // Sync Laravel project files (composer.json, .rr.yaml, .env) — skip when caller (init) will sync with reverb
   const isLaravel =
-    framework?.name?.toLowerCase() === "laravel" ||
-    existsSync(join(projectDir, "artisan"));
+    framework?.name?.toLowerCase() === "laravel" || existsSync(join(projectDir, "artisan"));
 
   if (isLaravel && !options?.skipLaravelSync) {
     await syncLaravelProject(projectDir, {
       port,
       domain,
-      reverbPort: (config as any)?.reverbPort,
-      reverbDomain: (config as any)?.reverbDomain,
+      reverbPort: config?.reverbPort,
+      reverbDomain: config?.reverbDomain,
     });
   }
 

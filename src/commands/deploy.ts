@@ -2,7 +2,8 @@ import { resolve, basename } from "node:path";
 import { log, heading, table, spinner } from "../utils/logger.js";
 import { loadConfig } from "../config/loader.js";
 import { deploymentPipeline } from "../deployment/pipeline.js";
-import { remoteExecutor } from "../remote/ssh.js";
+import { remoteExecutor, shellQuote } from "../remote/ssh.js";
+import { requireGitBranchName } from "../config/enums.js";
 import prompts from "prompts";
 
 interface DeployOptions {
@@ -21,9 +22,9 @@ export async function deploy(options: DeployOptions) {
   heading("Orkestra Production Deployment");
 
   const projectDir = resolve(options.dir || process.cwd());
-  const config = await loadConfig(projectDir);
+  const config = await loadConfig(projectDir, { strict: true });
   const projectName = config?.name || basename(projectDir);
-  const targetBranch = options.branch || config?.deployment?.branch || "main";
+  const targetBranch = requireGitBranchName(options.branch || config?.deployment?.branch || "main");
 
   // Check if remote deployment is requested
   const remoteHost = options.remote || config?.deployment?.remote?.host;
@@ -60,11 +61,12 @@ export async function deploy(options: DeployOptions) {
     }
     testSpin.succeed("SSH connection verified");
 
-    let remoteCmd = `orkestra deploy --branch ${targetBranch}`;
-    if (options.dryRun) remoteCmd += " --dry-run";
-    if (options.noMigrate) remoteCmd += " --no-migrate";
-    if (options.noRestart) remoteCmd += " --no-restart";
-    if (options.yes) remoteCmd += " --yes";
+    const remoteParts = ["orkestra deploy", "--branch", shellQuote(targetBranch)];
+    if (options.dryRun) remoteParts.push("--dry-run");
+    if (options.noMigrate) remoteParts.push("--no-migrate");
+    if (options.noRestart) remoteParts.push("--no-restart");
+    if (options.yes) remoteParts.push("--yes");
+    const remoteCmd = remoteParts.join(" ");
 
     log.plain(`\nExecuting on remote: \x1b[36m${remoteCmd}\x1b[0m\n`);
 

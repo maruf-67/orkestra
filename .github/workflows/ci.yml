@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     strategy:
+      fail-fast: false
       matrix:
         node-version: [22, 24]
 
@@ -20,7 +21,7 @@ jobs:
       - name: Install bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
@@ -30,8 +31,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Type check
+      - name: Audit dependencies
+        run: bun audit
+
+      - name: Type check (app + tests)
         run: bun run typecheck
+
+      - name: Lint and format check
+        run: |
+          bun run lint
+          bun run format:check
 
       - name: Run tests
         run: bun run test
@@ -40,7 +49,41 @@ jobs:
         # Enforces the ratchet thresholds in vitest.config.ts, so coverage
         # cannot silently regress. `all: true` keeps untested files in the
         # denominator — without it the reported figure is inflated by omission.
+        if: matrix.node-version == 22
         run: bun run test:coverage
+
+      - name: Build
+        run: bun run build
+
+  build-other-os:
+    # Full runtime tests use Linux-only fixtures (systemd, caddy privileges).
+    # macOS and Windows still verify install, typecheck and the distributable
+    # build so platform-specific bundling regressions are caught.
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type check (app + tests)
+        run: bun run typecheck
 
       - name: Build
         run: bun run build

@@ -41,9 +41,10 @@ export async function logs(options: LogsOptions) {
   if (options.project) {
     const { listProjects } = await import("../state/store.js");
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);
@@ -104,7 +105,7 @@ export async function logs(options: LogsOptions) {
   });
 
   if (entries.length === 0) {
-    if (project?.pid && await isProcessAlive(project.pid)) {
+    if (project?.pid && (await isProcessAlive(project.pid))) {
       log.warn(`No logs found for ${projectName}.`);
       log.info("Logs are captured when server runs in background mode.");
       log.dim(`Log file: ${logPath}`);

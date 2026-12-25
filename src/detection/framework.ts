@@ -41,7 +41,10 @@ const detectors: FrameworkDetector[] = [
     },
     getVersion: async (dir) => {
       const composer = await readJson(dir, "composer.json");
-      return ((composer?.require as Record<string, string>)?.["laravel/framework"] as string) || "unknown";
+      return (
+        ((composer?.require as Record<string, string>)?.["laravel/framework"] as string) ||
+        "unknown"
+      );
     },
   },
   {
@@ -54,7 +57,10 @@ const detectors: FrameworkDetector[] = [
       if (!composer) return false;
       const require = composer.require as Record<string, string> | undefined;
       const requireDev = composer["require-dev"] as Record<string, string> | undefined;
-      return require?.["symfony/framework-bundle"] !== undefined || requireDev?.["symfony/framework-bundle"] !== undefined;
+      return (
+        require?.["symfony/framework-bundle"] !== undefined ||
+        requireDev?.["symfony/framework-bundle"] !== undefined
+      );
     },
   },
 
@@ -67,12 +73,18 @@ const detectors: FrameworkDetector[] = [
     detect: async (dir) => {
       const pkg = await readJson(dir, "package.json");
       if (!pkg) return false;
-      const allDeps: Record<string, unknown> = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      const allDeps: Record<string, unknown> = {
+        ...(pkg.dependencies || {}),
+        ...(pkg.devDependencies || {}),
+      };
       return allDeps["next"] !== undefined;
     },
     getVersion: async (dir) => {
       const pkg = await readJson(dir, "package.json");
-      const allDeps: Record<string, unknown> = { ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}) };
+      const allDeps: Record<string, unknown> = {
+        ...(pkg?.dependencies || {}),
+        ...(pkg?.devDependencies || {}),
+      };
       return (allDeps["next"] as string) || "unknown";
     },
   },
@@ -98,7 +110,10 @@ const detectors: FrameworkDetector[] = [
     detect: async (dir) => {
       const pkg = await readJson(dir, "package.json");
       if (!pkg) return false;
-      const allDeps: Record<string, unknown> = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      const allDeps: Record<string, unknown> = {
+        ...(pkg.dependencies || {}),
+        ...(pkg.devDependencies || {}),
+      };
       return allDeps["@remix-run/react"] !== undefined || allDeps["remix"] !== undefined;
     },
   },
@@ -273,7 +288,7 @@ export async function detectFramework(dir: string): Promise<FrameworkInfo | null
 
 export async function detectFrameworkByName(
   dir: string,
-  name: string
+  name: string,
 ): Promise<FrameworkInfo | null> {
   const detector = detectors.find((d) => d.name === name);
   if (!detector) return null;

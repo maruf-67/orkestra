@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { LaravelProvider } from "../../src/deployment/providers/laravel/provider.js";
 import { NextjsProvider } from "../../src/deployment/providers/nextjs/provider.js";
 import { NuxtProvider } from "../../src/deployment/providers/nuxt/provider.js";
 import { ExpressProvider } from "../../src/deployment/providers/express/provider.js";
@@ -101,7 +100,8 @@ describe("Application Providers Architecture", () => {
     await writeFile(join(tmp, "package.json"), JSON.stringify(pkg, null, 2));
     await writeFile(join(tmp, "bun.lock"), "");
     // Raw database URL with unencoded special characters in password
-    const envRaw = 'DATABASE_URL="postgresql://maruf_user:h6#@!mLgdf2aEPxZRd8EXXJHeuAx@localhost:5432/maruf_db?schema=public"\n';
+    const envRaw =
+      'DATABASE_URL="postgresql://maruf_user:h6#@!mLgdf2aEPxZRd8EXXJHeuAx@localhost:5432/maruf_db?schema=public"\n';
     await writeFile(join(tmp, ".env"), envRaw);
 
     const provider = new ExpressProvider();

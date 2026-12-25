@@ -117,8 +117,12 @@ beforeEach(() => {
   h.detectDatabases.mockResolvedValue([]);
   h.providerResolve.mockResolvedValue({
     detection: {
-      framework: "nuxt", version: "3", language: "javascript",
-      packageManager: "bun", runtime: "node", capabilities: {},
+      framework: "nuxt",
+      version: "3",
+      language: "javascript",
+      packageManager: "bun",
+      runtime: "node",
+      capabilities: {},
     },
   });
 });
@@ -220,9 +224,9 @@ describe("orkestra_deploy strategy", () => {
   });
 
   it("rejects a relative dir", async () => {
-    await expect(
-      handleMcpToolCall("orkestra_deploy", { dir: "../../etc" }),
-    ).rejects.toThrow(/Invalid dir/);
+    await expect(handleMcpToolCall("orkestra_deploy", { dir: "../../etc" })).rejects.toThrow(
+      /Invalid dir/,
+    );
 
     expect(h.pipelineExecute).not.toHaveBeenCalled();
   });
@@ -262,7 +266,9 @@ describe("orkestra_rollback", () => {
   });
 
   it("rejects a relative dir before doing anything", async () => {
-    await expect(handleMcpToolCall("orkestra_rollback", { dir: "../.." })).rejects.toThrow(/Invalid dir/);
+    await expect(handleMcpToolCall("orkestra_rollback", { dir: "../.." })).rejects.toThrow(
+      /Invalid dir/,
+    );
     expect(h.checkoutCommit).not.toHaveBeenCalled();
     expect(h.installComposerDependencies).not.toHaveBeenCalled();
   });
@@ -282,9 +288,9 @@ describe("other tools validate their input too", () => {
   });
 
   it("orkestra_health_check rejects an out-of-range reverb port", async () => {
-    await expect(
-      handleMcpToolCall("orkestra_health_check", { reverbPort: 70000 }),
-    ).rejects.toThrow(/reverbPort/);
+    await expect(handleMcpToolCall("orkestra_health_check", { reverbPort: 70000 })).rejects.toThrow(
+      /reverbPort/,
+    );
 
     expect(h.performDeploymentHealthChecks).not.toHaveBeenCalled();
   });
@@ -295,7 +301,9 @@ describe("other tools validate their input too", () => {
   });
 
   it("orkestra_inspect rejects a relative dir", async () => {
-    await expect(handleMcpToolCall("orkestra_inspect", { dir: "app" })).rejects.toThrow(/Invalid dir/);
+    await expect(handleMcpToolCall("orkestra_inspect", { dir: "app" })).rejects.toThrow(
+      /Invalid dir/,
+    );
     expect(h.loadConfig).not.toHaveBeenCalled();
   });
 

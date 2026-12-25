@@ -43,7 +43,10 @@ export async function collectMonitoringSnapshot(): Promise<MonitoringSnapshot> {
       ]);
 
       // If Octane is active or installed, show Octane, else show Laravel Web
-      if (octane.status === "running" || (web.status !== "running" && octane.status !== "inactive")) {
+      if (
+        octane.status === "running" ||
+        (web.status !== "running" && octane.status !== "inactive")
+      ) {
         serviceList.push(octane);
       } else {
         serviceList.push(web);

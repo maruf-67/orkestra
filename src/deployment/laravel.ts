@@ -9,7 +9,7 @@ export interface LaravelDeployActions {
 }
 
 export async function runLaravelMigrations(
-  options: LaravelDeployActions
+  options: LaravelDeployActions,
 ): Promise<{ success: boolean; output: string }> {
   const php = options.phpBinary || "php";
   const args = ["artisan", "migrate", "--force", "--no-interaction"];
@@ -29,7 +29,7 @@ export async function runLaravelMigrations(
 }
 
 export async function ensureStorageLink(
-  options: LaravelDeployActions
+  options: LaravelDeployActions,
 ): Promise<{ success: boolean }> {
   const php = options.phpBinary || "php";
   await run(php, ["artisan", "storage:link", "--no-interaction"], { cwd: options.cwd });
@@ -37,11 +37,11 @@ export async function ensureStorageLink(
 }
 
 export async function optimizeLaravel(
-  options: LaravelDeployActions
+  options: LaravelDeployActions,
 ): Promise<{ success: boolean; output: string }> {
   const php = options.phpBinary || "php";
   const result = await run(php, ["artisan", "optimize", "--no-interaction"], { cwd: options.cwd });
-  
+
   if (result.exitCode !== 0) {
     // Fall back to config:cache and route:cache if optimize command is unsupported
     await run(php, ["artisan", "config:cache", "--no-interaction"], { cwd: options.cwd });
@@ -55,10 +55,10 @@ export async function optimizeLaravel(
   };
 }
 
-export async function reloadOctane(
-  options: LaravelDeployActions
-): Promise<{ success: boolean }> {
+export async function reloadOctane(options: LaravelDeployActions): Promise<{ success: boolean }> {
   const php = options.phpBinary || "php";
-  const result = await run(php, ["artisan", "octane:reload", "--no-interaction"], { cwd: options.cwd });
+  const result = await run(php, ["artisan", "octane:reload", "--no-interaction"], {
+    cwd: options.cwd,
+  });
   return { success: result.exitCode === 0 };
 }

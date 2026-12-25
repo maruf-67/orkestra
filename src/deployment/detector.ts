@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import type { ProjectCapabilities } from "./types.js";
 import { isCommandAvailable, run } from "../utils/exec.js";
 
-async function readJson(dir: string, file: string): Promise<Record<string, any> | null> {
+async function readJson(dir: string, file: string): Promise<Record<string, unknown> | null> {
   try {
     const fullPath = join(dir, file);
     if (!existsSync(fullPath)) return null;
@@ -28,7 +28,10 @@ async function readEnv(dir: string): Promise<Record<string, string>> {
       const eqIdx = trimmed.indexOf("=");
       if (eqIdx > 0) {
         const key = trimmed.substring(0, eqIdx).trim();
-        const val = trimmed.substring(eqIdx + 1).trim().replace(/^['"]|['"]$/g, "");
+        const val = trimmed
+          .substring(eqIdx + 1)
+          .trim()
+          .replace(/^['"]|['"]$/g, "");
         result[key] = val;
       }
     }
@@ -38,7 +41,10 @@ async function readEnv(dir: string): Promise<Record<string, string>> {
 
 export async function detectCapabilities(dir: string): Promise<ProjectCapabilities> {
   const projectDir = resolve(dir);
-  const composer = await readJson(projectDir, "composer.json");
+  const composer = (await readJson(projectDir, "composer.json")) as {
+    require?: Record<string, string>;
+    "require-dev"?: Record<string, string>;
+  } | null;
   const composerLock = await readJson(projectDir, "composer.lock");
   const env = await readEnv(projectDir);
 
@@ -46,13 +52,16 @@ export async function detectCapabilities(dir: string): Promise<ProjectCapabiliti
   const requireDevDeps: Record<string, string> = composer?.["require-dev"] || {};
   const allDeps = { ...requireDeps, ...requireDevDeps };
 
-  const lockPackages: any[] = [
-    ...(composerLock?.packages || []),
-    ...(composerLock?.["packages-dev"] || []),
+  interface LockPackage {
+    name?: string;
+    version?: string;
+  }
+  const lockPackages: LockPackage[] = [
+    ...((composerLock?.packages as LockPackage[] | undefined) || []),
+    ...((composerLock?.["packages-dev"] as LockPackage[] | undefined) || []),
   ];
 
-  const hasPackageInLock = (pkgName: string) =>
-    lockPackages.some((p) => p.name === pkgName);
+  const hasPackageInLock = (pkgName: string) => lockPackages.some((p) => p.name === pkgName);
 
   const isLaravel =
     Boolean(allDeps["laravel/framework"]) ||
@@ -65,9 +74,7 @@ export async function detectCapabilities(dir: string): Promise<ProjectCapabiliti
     laravelVersion = laravelPkg?.version || "unknown";
   }
 
-  const hasOctane =
-    Boolean(allDeps["laravel/octane"]) ||
-    hasPackageInLock("laravel/octane");
+  const hasOctane = Boolean(allDeps["laravel/octane"]) || hasPackageInLock("laravel/octane");
 
   let octaneServer: "roadrunner" | "swoole" | "frankenphp" | "none" = "none";
   if (hasOctane) {
@@ -83,9 +90,7 @@ export async function detectCapabilities(dir: string): Promise<ProjectCapabiliti
     }
   }
 
-  const hasReverb =
-    Boolean(allDeps["laravel/reverb"]) ||
-    hasPackageInLock("laravel/reverb");
+  const hasReverb = Boolean(allDeps["laravel/reverb"]) || hasPackageInLock("laravel/reverb");
 
   const queueConnection = env["QUEUE_CONNECTION"] || env["QUEUE_DRIVER"] || "redis";
   const hasQueue = isLaravel;

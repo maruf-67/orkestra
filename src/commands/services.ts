@@ -20,7 +20,7 @@ export async function services(options: ServicesOptions) {
     targetProjects = allProjects.filter(
       (p) =>
         p.name.toLowerCase() === options.project!.toLowerCase() ||
-        p.path.toLowerCase().includes(options.project!.toLowerCase())
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (targetProjects.length === 0) {
       log.error(`Project not found: ${options.project}`);
@@ -61,7 +61,13 @@ export async function services(options: ServicesOptions) {
           http: {
             type: isOctaneActive || (!isWebActive && octaneSt !== "unknown") ? "octane" : "web",
             name: isOctaneActive || (!isWebActive && octaneSt !== "unknown") ? octaneName : webName,
-            status: isOctaneActive ? octaneSt : (isWebActive ? webSt : (octaneSt !== "unknown" ? octaneSt : webSt)),
+            status: isOctaneActive
+              ? octaneSt
+              : isWebActive
+                ? webSt
+                : octaneSt !== "unknown"
+                  ? octaneSt
+                  : webSt,
           },
           queue: { name: queueName, status: queueSt },
           reverb: { name: reverbName, status: reverbSt },
@@ -89,18 +95,30 @@ export async function services(options: ServicesOptions) {
             },
           },
           null,
-          2
-        )
+          2,
+        ),
       );
       return;
     }
 
     heading("System Services");
     table([
-      ["Caddy (Reverse Proxy)", caddySt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[31m○ ${caddySt}\x1b[0m`],
-      ["Redis (Queues/Cache)", redisSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${redisSt}\x1b[0m`],
-      ["PostgreSQL (Database)", pgsqlSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${pgsqlSt}\x1b[0m`],
-      ["MySQL (Database)", mysqlSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${mysqlSt}\x1b[0m`],
+      [
+        "Caddy (Reverse Proxy)",
+        caddySt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[31m○ ${caddySt}\x1b[0m`,
+      ],
+      [
+        "Redis (Queues/Cache)",
+        redisSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${redisSt}\x1b[0m`,
+      ],
+      [
+        "PostgreSQL (Database)",
+        pgsqlSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${pgsqlSt}\x1b[0m`,
+      ],
+      [
+        "MySQL (Database)",
+        mysqlSt === "running" ? "\x1b[32m● running\x1b[0m" : `\x1b[33m○ ${mysqlSt}\x1b[0m`,
+      ],
     ]);
 
     for (const pr of projectResults) {

@@ -1,7 +1,8 @@
-import { resolve, basename, join } from "node:path";
-import { writeFile, unlink, readFile, mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { resolve, basename } from "node:path";
 import { loadConfig } from "../config/loader.js";
+import { requireGitBranchName } from "../config/enums.js";
+import { acquireDeployLock } from "./lock.js";
+import { errorMessage } from "../utils/errors.js";
 import { providerRegistry } from "./providers/registry.js";
 import { resolveBinaries } from "../services/mise-resolver.js";
 import type { ResolvedBinaries } from "../services/mise-resolver.js";
@@ -16,56 +17,30 @@ import type { DeploymentContext } from "./providers/types.js";
 import { log, spinner } from "../utils/logger.js";
 import { registerProject, getProject } from "../state/store.js";
 
-function getLockFilePath(projectDir: string): string {
-  return join(projectDir, ".orkestra", "deploy.lock");
-}
-
-async function acquireDeployLock(projectDir: string): Promise<void> {
-  const lockDir = join(projectDir, ".orkestra");
-  if (!existsSync(lockDir)) {
-    await mkdir(lockDir, { recursive: true });
-  }
-
-  const lockPath = getLockFilePath(projectDir);
-  if (existsSync(lockPath)) {
-    const lockInfo = await readFile(lockPath, "utf-8");
-    throw new Error(
-      `Deployment locked! Another deployment is in progress.\nLock info: ${lockInfo}\nIf this is a stale lock, remove ${lockPath}`
-    );
-  }
-
-  const lockData = JSON.stringify({
-    pid: process.pid,
-    startedAt: new Date().toISOString(),
-  });
-  await writeFile(lockPath, lockData, "utf-8");
-}
-
-async function releaseDeployLock(projectDir: string): Promise<void> {
-  const lockPath = getLockFilePath(projectDir);
-  if (existsSync(lockPath)) {
-    try {
-      await unlink(lockPath);
-    } catch {}
-  }
-}
-
 export class DeploymentPipeline {
   async execute(options: DeploymentOptions): Promise<DeploymentReport> {
     const startTime = Date.now();
     const projectDir = resolve(options.dir || process.cwd());
-    const config = await loadConfig(projectDir);
+    const config = await loadConfig(projectDir, { strict: true });
     const projectName = config?.name || basename(projectDir);
-    const targetBranch = options.branch || config?.deployment?.branch || "main";
+    const targetBranch = requireGitBranchName(
+      options.branch || config?.deployment?.branch || "main",
+    );
     const strategy = options.strategy || config?.deployment?.strategy || "reset";
 
     const steps: DeploymentStep[] = [];
-    const recordStep = (name: string, description: string, status: DeploymentStep["status"], durationMs?: number, error?: string) => {
+    const recordStep = (
+      name: string,
+      description: string,
+      status: DeploymentStep["status"],
+      durationMs?: number,
+      error?: string,
+    ) => {
       steps.push({ name, description, status, durationMs, error });
     };
 
-    let initialGit: Awaited<ReturnType<typeof getCurrentGitInfo>> = null;
-    let resolved: Awaited<ReturnType<typeof providerRegistry.resolve>> = null;
+    let initialGit: Awaited<ReturnType<typeof getCurrentGitInfo>> | null = null;
+    let resolved: Awaited<ReturnType<typeof providerRegistry.resolve>>;
     let binaries: ResolvedBinaries;
     let binaryError: string | undefined;
 
@@ -118,7 +93,8 @@ export class DeploymentPipeline {
       steps,
       capabilities: {
         isLaravel: resolved?.detection.framework === "laravel",
-        laravelVersion: resolved?.detection.framework === "laravel" ? resolved.detection.version : undefined,
+        laravelVersion:
+          resolved?.detection.framework === "laravel" ? resolved.detection.version : undefined,
         hasOctane: Boolean(resolved?.detection.capabilities.hasOctane),
         octaneServer: resolved?.detection.capabilities.octaneServer || "none",
         hasReverb: Boolean(resolved?.detection.capabilities.hasReverb),
@@ -146,9 +122,13 @@ export class DeploymentPipeline {
     // Dry Run Mode
     if (options.dryRun) {
       log.info(`[Dry Run] Deployment preview for ${projectName} (Branch: ${targetBranch})`);
-      log.plain(`  • Framework:       ${resolved?.detection.framework || "generic"} (${resolved?.detection.version || "unknown"})`);
+      log.plain(
+        `  • Framework:       ${resolved?.detection.framework || "generic"} (${resolved?.detection.version || "unknown"})`,
+      );
       log.plain(`  • Package Manager: ${resolved?.detection.packageManager || "npm"}`);
-      log.plain(`  • Runtime:         ${resolved?.detection.runtime || "node"} (${binaries.isMise ? "Mise managed" : "system"})`);
+      log.plain(
+        `  • Runtime:         ${resolved?.detection.runtime || "node"} (${binaries.isMise ? "Mise managed" : "system"})`,
+      );
       log.plain(`  • Strategy:        git ${strategy} origin/${targetBranch}`);
       log.plain(`  • Build:           ${resolved?.detection.buildCommand || "none"}`);
       log.plain(`  • Start:           ${resolved?.detection.startCommand || "none"}`);
@@ -165,9 +145,7 @@ export class DeploymentPipeline {
     }
 
     if (!resolved) {
-      const err = new Error(
-        `Could not determine application framework provider for ${projectDir}`,
-      );
+      const err = new Error(`Could not determine application framework provider for ${projectDir}`);
       await this.recordPreLockFailure(
         { projectDir, projectName, branch: targetBranch, initialGit },
         err,
@@ -180,14 +158,15 @@ export class DeploymentPipeline {
     // Step 1: Acquire Lock
     const lockSpin = spinner("Acquiring deployment lock...");
     lockSpin.start();
+    let releaseLock: () => Promise<void>;
     try {
-      await acquireDeployLock(projectDir);
+      releaseLock = await acquireDeployLock(projectDir, "deploy");
       lockSpin.succeed("Deployment lock acquired");
       recordStep("lock", "Acquired deployment lock", "success");
-    } catch (err: any) {
+    } catch (err) {
       lockSpin.fail("Deployment lock failed");
       report.status = "aborted";
-      report.error = err.message;
+      report.error = errorMessage(err);
       return report;
     }
 
@@ -201,31 +180,45 @@ export class DeploymentPipeline {
         report.commit = gitResult.currentCommit;
         report.previousCommit = gitResult.previousCommit;
         const duration = Date.now() - gitStepStart;
-        gitSpin.succeed(`Git synced (${gitResult.currentCommit.substring(0, 7)}) in ${(duration / 1000).toFixed(1)}s`);
-        recordStep("git", `Synced to commit ${gitResult.currentCommit.substring(0, 7)}`, "success", duration);
-      } catch (err: any) {
-        gitSpin.fail(`Git sync failed: ${err.message}`);
-        recordStep("git", "Git sync failed", "failed", Date.now() - gitStepStart, err.message);
+        gitSpin.succeed(
+          `Git synced (${gitResult.currentCommit.substring(0, 7)}) in ${(duration / 1000).toFixed(1)}s`,
+        );
+        recordStep(
+          "git",
+          `Synced to commit ${gitResult.currentCommit.substring(0, 7)}`,
+          "success",
+          duration,
+        );
+      } catch (err) {
+        const message = errorMessage(err);
+        gitSpin.fail(`Git sync failed: ${message}`);
+        recordStep("git", "Git sync failed", "failed", Date.now() - gitStepStart, message);
         throw err;
       }
 
       // Preserve deployed port/domain/reverb after git reset — .orkestra.yml may revert to repo default
       const existingProject = await getProject(projectDir);
       if (existingProject) {
-        const freshConfig = await loadConfig(projectDir);
+        const freshConfig = await loadConfig(projectDir, { strict: true });
         if (freshConfig) {
           const before = resolvePorts(freshConfig, { projectName });
           const merged = freezeAgainstState(freshConfig, existingProject);
           const after = resolvePorts(merged, { projectName });
 
           if (before.apiPort !== after.apiPort) {
-            log.warn(`Config port ${before.apiPort} differs from deployed ${after.apiPort} — preserving deployed port.`);
+            log.warn(
+              `Config port ${before.apiPort} differs from deployed ${after.apiPort} — preserving deployed port.`,
+            );
           }
           if (before.apiDomain !== after.apiDomain) {
-            log.warn(`Config domain ${before.apiDomain} differs from deployed ${after.apiDomain} — preserving deployed domain.`);
+            log.warn(
+              `Config domain ${before.apiDomain} differs from deployed ${after.apiDomain} — preserving deployed domain.`,
+            );
           }
           if (before.reverbPort !== after.reverbPort) {
-            log.warn(`Config reverbPort ${before.reverbPort} differs from deployed ${after.reverbPort} — preserving.`);
+            log.warn(
+              `Config reverbPort ${before.reverbPort} differs from deployed ${after.reverbPort} — preserving.`,
+            );
           }
 
           context.config = merged;
@@ -243,10 +236,16 @@ export class DeploymentPipeline {
       try {
         const depRes = await provider.installDependencies(context);
         depSpin.succeed(`Dependencies installed in ${(depRes.durationMs / 1000).toFixed(1)}s`);
-        recordStep("dependencies", `Installed dependencies with ${detection.packageManager}`, "success", depRes.durationMs);
-      } catch (err: any) {
-        depSpin.fail(`Dependencies installation failed: ${err.message}`);
-        recordStep("dependencies", "Dependency installation failed", "failed", undefined, err.message);
+        recordStep(
+          "dependencies",
+          `Installed dependencies with ${detection.packageManager}`,
+          "success",
+          depRes.durationMs,
+        );
+      } catch (err) {
+        const message = errorMessage(err);
+        depSpin.fail(`Dependencies installation failed: ${message}`);
+        recordStep("dependencies", "Dependency installation failed", "failed", undefined, message);
         throw err;
       }
 
@@ -254,8 +253,8 @@ export class DeploymentPipeline {
       try {
         await provider.prepare(context);
         recordStep("prepare", "Application preparation completed", "success");
-      } catch (err: any) {
-        recordStep("prepare", "Preparation failed", "failed", undefined, err.message);
+      } catch (err) {
+        recordStep("prepare", "Preparation failed", "failed", undefined, errorMessage(err));
         throw err;
       }
 
@@ -266,9 +265,10 @@ export class DeploymentPipeline {
         const buildRes = await provider.build(context);
         buildSpin.succeed(`Application built in ${(buildRes.durationMs / 1000).toFixed(1)}s`);
         recordStep("build", "Application build complete", "success", buildRes.durationMs);
-      } catch (err: any) {
-        buildSpin.fail(`Build failed: ${err.message}`);
-        recordStep("build", "Build failed", "failed", undefined, err.message);
+      } catch (err) {
+        const message = errorMessage(err);
+        buildSpin.fail(`Build failed: ${message}`);
+        recordStep("build", "Build failed", "failed", undefined, message);
         throw err;
       }
 
@@ -324,7 +324,9 @@ export class DeploymentPipeline {
 
           if (broken.length > 0) {
             const details = await Promise.all(
-              broken.map(async (u) => `--- ${u.name} (${u.state}) ---\n${await systemd.journal(u.name, 15)}`),
+              broken.map(
+                async (u) => `--- ${u.name} (${u.state}) ---\n${await systemd.journal(u.name, 15)}`,
+              ),
             );
             throw new Error(
               `${broken.length} systemd unit(s) did not stay up after restart: ` +
@@ -340,11 +342,20 @@ export class DeploymentPipeline {
           }
 
           const duration = Date.now() - srvStepStart;
-          srvSpin.succeed(`Systemd services configured & restarted in ${(duration / 1000).toFixed(1)}s`);
+          srvSpin.succeed(
+            `Systemd services configured & restarted in ${(duration / 1000).toFixed(1)}s`,
+          );
           recordStep("services", "Systemd services running", "success", duration);
-        } catch (err: any) {
-          srvSpin.fail(`Service management failed: ${err.message}`);
-          recordStep("services", "Service restart failed", "failed", Date.now() - srvStepStart, err.message);
+        } catch (err) {
+          const message = errorMessage(err);
+          srvSpin.fail(`Service management failed: ${message}`);
+          recordStep(
+            "services",
+            "Service restart failed",
+            "failed",
+            Date.now() - srvStepStart,
+            message,
+          );
           throw err;
         }
       } else {
@@ -354,7 +365,7 @@ export class DeploymentPipeline {
       // Step 7: Proxy Configuration
       const proxyDefs = await provider.proxy(context, detection);
       const caddy = new CaddyProxy();
-      if (await caddy.detect() && proxyDefs.length > 0) {
+      if ((await caddy.detect()) && proxyDefs.length > 0) {
         const proxySpin = spinner("Configuring Caddy reverse proxy...");
         proxySpin.start();
         const proxyStepStart = Date.now();
@@ -364,7 +375,7 @@ export class DeploymentPipeline {
               domain: p.domain,
               port: p.port,
               ssl: p.ssl ?? true,
-            }))
+            })),
           );
 
           const primary = proxyDefs[0];
@@ -398,10 +409,17 @@ export class DeploymentPipeline {
           const duration = Date.now() - proxyStepStart;
           proxySpin.succeed(`Caddy proxy configured in ${(duration / 1000).toFixed(1)}s`);
           recordStep("proxy", "Caddy proxy configured", "success", duration);
-        } catch (err: any) {
-          proxySpin.fail(`Proxy configuration failed: ${err.message}`);
+        } catch (err) {
+          const message = errorMessage(err);
+          proxySpin.fail(`Proxy configuration failed: ${message}`);
           report.proxy.status = "failed";
-          recordStep("proxy", "Proxy configuration failed", "failed", Date.now() - proxyStepStart, err.message);
+          recordStep(
+            "proxy",
+            "Proxy configuration failed",
+            "failed",
+            Date.now() - proxyStepStart,
+            message,
+          );
           // A deploy that restarts services against a proxy that was never
           // written is a broken deploy. Do not report it as success.
           throw err;
@@ -452,11 +470,11 @@ export class DeploymentPipeline {
         recordStep("health", `Health checks failed (${detail})`, "failed", healthDuration);
         throw new Error(`Deployment health checks failed. ${detail}`);
       }
-    } catch (err: any) {
+    } catch (err) {
       report.status = "failed";
-      report.error = err.message;
+      report.error = errorMessage(err);
     } finally {
-      await releaseDeployLock(projectDir);
+      await releaseLock();
       report.finishedAt = new Date().toISOString();
       report.durationSeconds = parseFloat(((Date.now() - startTime) / 1000).toFixed(2));
       await saveDeploymentReport(report);

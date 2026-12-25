@@ -37,9 +37,7 @@ import { mcp } from "./commands/mcp.js";
 import { audit, security } from "./commands/audit.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const pkg = JSON.parse(
-  readFileSync(join(__dirname, "..", "package.json"), "utf-8")
-);
+const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf-8"));
 
 export function run() {
   const program = new Command();
@@ -56,7 +54,9 @@ export function run() {
 
   program
     .command("inspect")
-    .description("Inspect project topology, framework, package manager, runtimes, ports, and databases")
+    .description(
+      "Inspect project topology, framework, package manager, runtimes, ports, and databases",
+    )
     .argument("[dir]", "Project directory path (default: current directory)")
     .option("--json", "Output inspection data as JSON")
     .action((dir, options) => {
@@ -65,7 +65,9 @@ export function run() {
 
   program
     .command("monitor")
-    .description("Live system and application observability dashboard (CPU, RAM, Disk, Systemd, Infrastructure)")
+    .description(
+      "Live system and application observability dashboard (CPU, RAM, Disk, Systemd, Infrastructure)",
+    )
     .option("-p, --project <name>", "Filter by project name")
     .option("--json", "Output metrics as JSON")
     .option("-w, --watch", "Auto-refresh dashboard every 2 seconds")
@@ -73,10 +75,16 @@ export function run() {
 
   program
     .command("deploy")
-    .description("Deploy application (Laravel, Next.js, Nuxt) with git sync, build, systemd services, and Caddy proxy")
+    .description(
+      "Deploy application (Laravel, Next.js, Nuxt) with git sync, build, systemd services, and Caddy proxy",
+    )
     .option("-d, --dir <path>", "Project directory")
     .option("-b, --branch <branch>", "Git branch (default: main)")
-    .addOption(new Option("--strategy <strategy>", "Git strategy: reset or pull (default: reset)").choices(GIT_STRATEGIES))
+    .addOption(
+      new Option("--strategy <strategy>", "Git strategy: reset or pull (default: reset)").choices(
+        GIT_STRATEGIES,
+      ),
+    )
     .option("--dry-run", "Simulate deployment without modifying system state")
     .option("--no-migrate", "Skip database migrations")
     .option("--no-restart", "Skip restarting systemd services")
@@ -86,10 +94,16 @@ export function run() {
 
   program
     .command("redeploy")
-    .description("Redeploy without port/Caddy changes: git pull → install (composer/bun) → Laravel o:clear/optimize → restart, Node stop→build→restart")
+    .description(
+      "Redeploy without port/Caddy changes: git pull → install (composer/bun) → Laravel o:clear/optimize → restart, Node stop→build→restart",
+    )
     .option("-d, --dir <path>", "Project directory")
     .option("-b, --branch <branch>", "Git branch (default: main/.orkestra.yml)")
-    .addOption(new Option("--strategy <strategy>", "Git strategy: reset or pull (default: reset)").choices(GIT_STRATEGIES))
+    .addOption(
+      new Option("--strategy <strategy>", "Git strategy: reset or pull (default: reset)").choices(
+        GIT_STRATEGIES,
+      ),
+    )
     .option("-y, --yes", "Skip interactive prompts")
     .option("--skip-build", "Node: skip build, only restart")
     .option("--skip-optimize", "Laravel: skip optimize:clear/optimize")
@@ -97,7 +111,9 @@ export function run() {
 
   program
     .command("services")
-    .description("Show live status of application and system services (Octane, Queue, Reverb, Caddy, Redis, MySQL)")
+    .description(
+      "Show live status of application and system services (Octane, Queue, Reverb, Caddy, Redis, MySQL)",
+    )
     .option("-p, --project <name>", "Project name filter")
     .option("--json", "Output as JSON")
     .option("-w, --watch", "Auto-refresh dashboard")
@@ -124,7 +140,9 @@ export function run() {
 
   program
     .command("audit")
-    .description("Security bundle: secrets/PII leaks, validation/SQLi/XSS, CVE (npm/composer online), audit trail")
+    .description(
+      "Security bundle: secrets/PII leaks, validation/SQLi/XSS, CVE (npm/composer online), audit trail",
+    )
     .option("-d, --dir <path>", "Project directory (default: cwd)")
     .option("--json", "Machine-readable JSON output")
     .option("--no-online", "Skip online CVE registry checks")
@@ -154,7 +172,11 @@ export function run() {
     .option("-d, --dir <path>", "Project directory")
     .option("--domain <domain>", "Domain name")
     .option("--port <port>", "Dev server port", parseInt)
-    .addOption(new Option("--proxy <proxy>", "Proxy provider (auto, caddy, apache, nginx)").choices(PROXY_PROVIDERS))
+    .addOption(
+      new Option("--proxy <proxy>", "Proxy provider (auto, caddy, apache, nginx, traefik)").choices(
+        PROXY_PROVIDERS,
+      ),
+    )
     .option("-y, --yes", "Skip prompts, use defaults (for CI/CD)")
     .action(init);
 
@@ -164,10 +186,7 @@ export function run() {
     .option("-d, --dir <path>", "Project directory")
     .action((project, options) => remove({ ...options, project }));
 
-  program
-    .command("list")
-    .description("List all registered projects")
-    .action(list);
+  program.command("list").description("List all registered projects").action(list);
 
   program
     .command("up")
@@ -186,7 +205,7 @@ export function run() {
     .option("-p, --project <name>", "Project name (lookup from state)")
     .option("--port <port>", "Server port", parseInt)
     .option("-f, --foreground", "Run in foreground (see output directly)")
-    .option("--build", "Run build before starting (default: true)", true)
+    .option("--no-build", "Skip build before starting")
     .action(start);
 
   program
@@ -219,7 +238,9 @@ export function run() {
     .option("-p, --project <name>", "Project name (lookup from state)")
     .option("-f, --follow", "Follow logs in real-time")
     .option("--since <time>", "Show logs since (e.g., 5m, 1h, 2d, 2024-01-01)")
-    .addOption(new Option("--stream <stream>", "Filter by stream (stdout, stderr)").choices(LOG_STREAMS))
+    .addOption(
+      new Option("--stream <stream>", "Filter by stream (stdout, stderr)").choices(LOG_STREAMS),
+    )
     .option("-n, --limit <number>", "Number of recent log entries to show", parseInt)
     .option("-l, --list", "List available log files")
     .action(logs);
@@ -272,7 +293,9 @@ export function run() {
     .argument("[project]", "Project name (optional)")
     .option("-d, --dir <path>", "Project directory")
     .option("-p, --project <name>", "Project name (lookup from state)")
-    .addOption(new Option("--provider <provider>", "Share provider (localtunnel)").choices(SHARE_PROVIDERS))
+    .addOption(
+      new Option("--provider <provider>", "Share provider (localtunnel)").choices(SHARE_PROVIDERS),
+    )
     .option("--qr", "Show QR code for mobile scanning")
     .option("--copy", "Copy URL to clipboard")
     .option("--json", "Output as JSON")

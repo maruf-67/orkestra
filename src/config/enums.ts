@@ -29,13 +29,10 @@ export const GIT_STRATEGIES = ["reset", "pull"] as const;
 export type GitStrategy = (typeof GIT_STRATEGIES)[number];
 
 /**
- * Mirrors `proxySectionSchema` in ./schema.ts.
- *
- * Traefik has a registered, implemented provider (detection/proxy.ts) but is
- * deliberately absent here: it is not selectable through the documented surface
- * and has no test coverage, so listing it would advertise an unverified path.
+ * Mirrors `proxySectionSchema` in ./schema.ts and `proxy.provider` choices.
+ * Traefik is registered in detection/proxy.ts, so it is selectable here too.
  */
-export const PROXY_PROVIDERS = ["auto", "caddy", "apache", "nginx"] as const;
+export const PROXY_PROVIDERS = ["auto", "caddy", "apache", "nginx", "traefik"] as const;
 export type ProxyProviderName = (typeof PROXY_PROVIDERS)[number];
 
 /** Matches the `stream` field written by the logger. */
@@ -59,6 +56,10 @@ export const SHELL_ARGS: Record<ShellName, string[]> = {
   fish: ["-i"],
   sh: ["-i"],
 };
+
+/** Mirrors `runtime` in ./schema.ts and the runtime providers in detection/runtime.ts. */
+export const RUNTIME_PROVIDERS = ["auto", "mise", "nvm", "fnm", "asdf", "volta", "system"] as const;
+export type RuntimeProviderName = (typeof RUNTIME_PROVIDERS)[number];
 
 /** Mirrors the registered share providers. */
 export const SHARE_PROVIDERS = ["localtunnel"] as const;
@@ -86,9 +87,7 @@ export function requireEnum<T extends readonly string[]>(
     return value as T[number];
   }
   const shown = typeof value === "string" ? `"${value}"` : String(value);
-  throw new Error(
-    `Invalid ${field}: ${shown}. Expected one of: ${allowed.join(", ")}.`,
-  );
+  throw new Error(`Invalid ${field}: ${shown}. Expected one of: ${allowed.join(", ")}.`);
 }
 
 /**
@@ -142,9 +141,7 @@ export function requireProjectDir(value: unknown): string {
     throw new Error("Invalid dir: expected a path string.");
   }
   if (!raw.startsWith("/") && !/^[A-Za-z]:[\\/]/.test(raw)) {
-    throw new Error(
-      `Invalid dir: "${raw}". Expected an absolute path to the project directory.`,
-    );
+    throw new Error(`Invalid dir: "${raw}". Expected an absolute path to the project directory.`);
   }
   return raw;
 }
@@ -167,14 +164,38 @@ export function requireCommitSha(value: unknown): string {
   return value.trim();
 }
 
+/**
+ * A git branch name.
+ *
+ * Branch names reach both argv-based `git` calls and the remote SSH command
+ * string built by `orkestra deploy --remote`. Restricting the character set to
+ * the safe subset accepted by git refs prevents shell metacharacters and also
+ * rejects option-like values such as `--upload-pack=...`.
+ */
+export function isValidGitBranchName(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 250) return false;
+  if (!/^[A-Za-z0-9._/-]+$/.test(value)) return false;
+  if (value.startsWith("-") || value.startsWith("/") || value.endsWith("/")) return false;
+  if (value.endsWith(".") || value.endsWith(".lock")) return false;
+  if (value.includes("..") || value.includes("//") || value.includes("@{")) return false;
+  return value
+    .split("/")
+    .every((part) => part.length > 0 && !part.startsWith(".") && !part.endsWith(".lock"));
+}
+
+export function requireGitBranchName(value: unknown, field = "branch"): string {
+  if (!isValidGitBranchName(value)) {
+    throw new Error(
+      `Invalid ${field}: ${JSON.stringify(value)}. Expected a safe git branch name ` +
+        `(letters, digits, dot, underscore, hyphen, slash; no leading "-" or "..").`,
+    );
+  }
+  return value;
+}
+
 /** A TCP port supplied by a client rather than read from config. */
 export function requirePort(value: unknown, field = "port"): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isInteger(value) ||
-    value < 1 ||
-    value > 65535
-  ) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 65535) {
     throw new Error(
       `Invalid ${field}: ${JSON.stringify(value)}. Expected an integer between 1 and 65535.`,
     );
@@ -192,14 +213,10 @@ export function requirePort(value: unknown, field = "port"): number {
 export function requireLimit(value: unknown, max = 1000, field = "limit"): number | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new Error(
-      `Invalid ${field}: ${JSON.stringify(value)}. Expected a positive integer.`,
-    );
+    throw new Error(`Invalid ${field}: ${JSON.stringify(value)}. Expected a positive integer.`);
   }
   if (value > max) {
-    throw new Error(
-      `Invalid ${field}: ${value} exceeds the maximum of ${max}.`,
-    );
+    throw new Error(`Invalid ${field}: ${value} exceeds the maximum of ${max}.`);
   }
   return value;
 }

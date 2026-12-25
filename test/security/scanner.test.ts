@@ -44,13 +44,17 @@ describe("secret detection", () => {
 
   it("flags a private key block", async () => {
     await project({
-      "deploy.sh": "#!/bin/sh\n# example fixture, not a real key\necho ok\n-----BEGIN RSA PRIVATE KEY-----\nabc\n",
+      "deploy.sh":
+        "#!/bin/sh\n# example fixture, not a real key\necho ok\n-----BEGIN RSA PRIVATE KEY-----\nabc\n",
     });
     expect(types(await scanSecrets(root))).toContain("Private Key");
   });
 
   it("flags a GitHub token", async () => {
-    await project({ "ci.ts": '// dummy example token for tests\nconst t = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";' });
+    await project({
+      "ci.ts":
+        '// dummy example token for tests\nconst t = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";',
+    });
     expect(types(await scanSecrets(root))).toContain("GitHub Token");
   });
 
@@ -60,7 +64,9 @@ describe("secret detection", () => {
   });
 
   it("flags a Stripe live key", async () => {
-    await project({ "pay.ts": '// example key, fake for tests\nconst k = "sk_live_abcdefghij1234567890";' });
+    await project({
+      "pay.ts": '// example key, fake for tests\nconst k = "sk_live_abcdefghij1234567890";',
+    });
     expect(types(await scanSecrets(root))).toContain("Stripe Key");
   });
 
@@ -101,7 +107,9 @@ describe("secret detection", () => {
   });
 
   it("reports file and line so findings are actionable", async () => {
-    await project({ "src/creds.ts": "line one\n// example fixture\nexport const k = 'AKIAZZ7QTPLMN4VWERTY9';\n" });
+    await project({
+      "src/creds.ts": "line one\n// example fixture\nexport const k = 'AKIAZZ7QTPLMN4VWERTY9';\n",
+    });
     const findings = await scanSecrets(root);
     const aws = findings.find((f) => f.type === "AWS Access Key");
     expect(aws).toBeDefined();
@@ -110,19 +118,26 @@ describe("secret detection", () => {
   });
 
   it("returns an empty list for a clean project", async () => {
-    await project({ "src/index.ts": "export function add(a: number, b: number) { return a + b; }\n" });
+    await project({
+      "src/index.ts": "export function add(a: number, b: number) { return a + b; }\n",
+    });
     expect(await scanSecrets(root)).toHaveLength(0);
   });
 });
 
 describe("injection detection", () => {
   it("flags PHP raw SQL with interpolation", async () => {
-    await project({ "User.php": "<?php\n// example: vulnerable for the fixture\nDB::select(\"SELECT * FROM users WHERE id = $id\");\n" });
+    await project({
+      "User.php":
+        '<?php\n// example: vulnerable for the fixture\nDB::select("SELECT * FROM users WHERE id = $id");\n',
+    });
     expect(types(await scanInjection(root))).toContain("SQL Injection (PHP raw)");
   });
 
   it("flags whereRaw concatenation", async () => {
-    await project({ "q.php": "<?php\n// example fixture\n$rows = DB::whereRaw(\"name = '\" . $name . \"'\");\n" });
+    await project({
+      "q.php": '<?php\n// example fixture\n$rows = DB::whereRaw("name = \'" . $name . "\'");\n',
+    });
     expect(types(await scanInjection(root))).toContain("SQL Injection (PHP concat)");
   });
 
@@ -131,10 +146,11 @@ describe("injection detection", () => {
     // its own quote before the concatenation dot, so `[^"']*\.` was unreachable
     // and the rule was dead code. Pin all the forms that must be caught.
     await project({
-      "plain.php": "<?php\n// example fixture\nDB::whereRaw(\"name = \" . $name);\n",
-      "nested.php": "<?php\n// example fixture\nDB::whereRaw(\"name = '{$name}' AND x = \" . $x);\n",
-      "noSpace.php": "<?php\n// example fixture\nDB::orderByRaw(\"col = \".$dir);\n",
-      "varStart.php": "<?php\n// example fixture\n$q->whereRaw($col . \" = \" . $val);\n",
+      "plain.php": '<?php\n// example fixture\nDB::whereRaw("name = " . $name);\n',
+      "nested.php":
+        "<?php\n// example fixture\nDB::whereRaw(\"name = '{$name}' AND x = \" . $x);\n",
+      "noSpace.php": '<?php\n// example fixture\nDB::orderByRaw("col = ".$dir);\n',
+      "varStart.php": '<?php\n// example fixture\n$q->whereRaw($col . " = " . $val);\n',
     });
     const found = await scanInjection(root);
     expect(found.filter((f) => f.type === "SQL Injection (PHP concat)").length).toBe(4);
@@ -142,7 +158,7 @@ describe("injection detection", () => {
 
   it("does not attribute a later dynamic expression to a static raw clause", async () => {
     await project({
-      "safe2.php": "<?php\nDB::whereRaw(\"a = 1\");\n$total = $a + $b;\n",
+      "safe2.php": '<?php\nDB::whereRaw("a = 1");\n$total = $a + $b;\n',
     });
     expect(types(await scanInjection(root))).not.toContain("SQL Injection (PHP concat)");
   });
@@ -163,7 +179,10 @@ describe("injection detection", () => {
   });
 
   it("flags dangerouslySetInnerHTML", async () => {
-    await project({ "View.tsx": "// example fixture\nreturn <div dangerouslySetInnerHTML={{ __html: html }} />;\n" });
+    await project({
+      "View.tsx":
+        "// example fixture\nreturn <div dangerouslySetInnerHTML={{ __html: html }} />;\n",
+    });
     expect(types(await scanInjection(root))).toContain("XSS (dangerouslySetInnerHTML)");
   });
 
@@ -187,7 +206,7 @@ describe("injection detection", () => {
   });
 
   it("attaches a remediation hint to each finding", async () => {
-    await project({ "bad.php": "<?php\nDB::select(\"SELECT * FROM users WHERE id = $id\");\n" });
+    await project({ "bad.php": '<?php\nDB::select("SELECT * FROM users WHERE id = $id");\n' });
     const findings = await scanInjection(root);
     for (const f of findings) {
       expect(f.fix).toBeTruthy();

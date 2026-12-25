@@ -69,6 +69,7 @@ name: my-app
 Framework identifier for detection. Auto-detected if not specified.
 
 **Supported frameworks:**
+
 - **JavaScript/TypeScript**: Next.js, Nuxt, Remix, Astro, SvelteKit, Vite, Express, Fastify
 - **PHP**: Laravel, Symfony
 - **Python**: FastAPI, Flask, Django
@@ -84,6 +85,7 @@ framework: nuxt
 Reverse proxy provider for local domains and HTTPS.
 
 **Options:**
+
 - `auto` — Detect and use available proxy
 - `caddy` — Use Caddy (recommended)
 - `nginx` — Use Nginx
@@ -99,6 +101,7 @@ proxy: auto
 Node.js runtime manager.
 
 **Options:**
+
 - `auto` — Detect and use available runtime
 - `mise` — Use mise
 - `nvm` — Use nvm
@@ -160,14 +163,19 @@ reverbDomain: reverb.example.com
 
 ### deployment
 
-Production deployment settings.
+Production deployment settings. Dependency installs are production-only for every
+framework: Composer always receives `--no-dev --optimize-autoloader`, and Node
+projects use `bun install --production`, `pnpm install --prod`, `npm ci --omit=dev`,
+or `yarn install --production` (with matching production-only fallbacks).
 
 ```yaml
 deployment:
-  branch: main          # git branch to sync
-  strategy: reset       # reset (git reset --hard) | pull (git pull)
-  packageManager: auto  # auto | bun | pnpm | npm | yarn
-  composer: true        # true | { install: true, flags: "--no-dev --optimize-autoloader --prefer-dist" }
+  branch: main # git branch to sync
+  strategy: reset # reset (git reset --hard) | pull (git pull)
+  packageManager: auto # auto | bun | pnpm | npm | yarn
+  # Composer installs always include --no-dev --optimize-autoloader.
+  # Accepts true, false, or { install: true, flags: "--prefer-dist" }.
+  composer: true
   database:
     migrate: true
     seed: false
@@ -176,11 +184,12 @@ deployment:
   commands:
     preDeploy: "./scripts/warm-cache.sh"
     postDeploy: "./scripts/notify.sh"
-  remote:               # optional SSH target
+  remote: # optional SSH target
     host: example.com
     path: /srv/apps/my-app
     user: deploy
     port: 22
+    sshKey: ~/.ssh/id_ed25519
 ```
 
 ### services
@@ -190,8 +199,8 @@ Framework service definitions. For Laravel these control the systemd units.
 ```yaml
 services:
   octane:
-    enabled: auto       # auto | true | false
-    server: roadrunner  # roadrunner | swoole | frankenphp
+    enabled: auto # auto | true | false
+    server: roadrunner # roadrunner | swoole | frankenphp
     maxRequests: 500
     port: 8022
   queue:

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtemp, writeFile, rm, chmod } from "node:fs/promises";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -58,7 +58,9 @@ vi.mock("../../src/utils/logger-file.js", () => ({
 vi.mock("../../src/utils/health.js", () => ({
   healthMonitor: { startMonitoring: h.startMonitoring, stopMonitoring: vi.fn(), stopAll: vi.fn() },
 }));
-vi.mock("../../src/utils/laravel.js", () => ({ cleanupLaravelProcesses: h.cleanupLaravelProcesses }));
+vi.mock("../../src/utils/laravel.js", () => ({
+  cleanupLaravelProcesses: h.cleanupLaravelProcesses,
+}));
 vi.mock("../../src/detection/proxy.js", () => ({ detectProxy: h.detectProxy }));
 vi.mock("../../src/utils/exec.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/utils/exec.js")>();
@@ -66,7 +68,14 @@ vi.mock("../../src/utils/exec.js", async (importOriginal) => {
 });
 // Keep the terminal quiet; the assertions are on the mock calls.
 vi.mock("../../src/utils/logger.js", () => ({
-  log: { plain: vi.fn(), info: vi.fn(), dim: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() },
+  log: {
+    plain: vi.fn(),
+    info: vi.fn(),
+    dim: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+  },
   heading: vi.fn(),
   spinner: () => ({ start: vi.fn(), stop: vi.fn(), succeed: vi.fn(), fail: vi.fn() }),
 }));
@@ -194,8 +203,12 @@ describe("already running", () => {
     // The guard is `existing?.pid && isProcessAlive(existing.pid)`, so state must
     // actually carry a pid for "already running" to mean anything.
     h.getProject.mockResolvedValue({
-      name: "texel-api", path: dir, domain: "api.texelbd.com",
-      port: 8022, framework: "next.js", pid: 999,
+      name: "texel-api",
+      path: dir,
+      domain: "api.texelbd.com",
+      port: 8022,
+      framework: "next.js",
+      pid: 999,
     });
     h.isProcessAlive.mockResolvedValue(true);
 
@@ -343,7 +356,10 @@ describe("mise environment", () => {
   it("injects mise's environment into the child process", async () => {
     h.isCommandAvailable.mockImplementation(async (c: string) => c === "mise" || c === "npx");
     h.execSync.mockReturnValue(
-      JSON.stringify({ PATH: "/home/u/.local/share/mise/installs/php/8.4/bin:/usr/bin", PHP_VERSION: "8.4" }),
+      JSON.stringify({
+        PATH: "/home/u/.local/share/mise/installs/php/8.4/bin:/usr/bin",
+        PHP_VERSION: "8.4",
+      }),
     );
 
     await up({ dir });
@@ -476,7 +492,13 @@ describe("--all", () => {
     h.getProject.mockImplementation(async (p: string) =>
       p === dir
         ? null
-        : { name: "texel-front", path: dir, domain: "texelbd.com", port: 3022, framework: "next.js" },
+        : {
+            name: "texel-front",
+            path: dir,
+            domain: "texelbd.com",
+            port: 3022,
+            framework: "next.js",
+          },
     );
 
     await up({ all: true });

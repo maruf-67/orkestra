@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import {
   GIT_STRATEGIES,
   PROXY_PROVIDERS,
+  RUNTIME_PROVIDERS,
   LOG_STREAMS,
   SHELLS,
   SHARE_PROVIDERS,
@@ -33,26 +34,22 @@ function optionDeclarations(): Array<{ flag: string; statement: string }> {
 
   // Collapse the file into logical statements ending in `.option(...)` or
   // `.addOption(...)`, so a constraint on the following chain is visible.
-  const statements = cliSrc
+  const lines = cliSrc
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.startsWith(".") || l.startsWith("program") || l === "");
-
-  const joined: string[] = [];
-  for (const line of statements) {
-    if (line === "") continue;
-    joined.push(line);
-  }
+    .filter((l) => l !== "");
 
   // Rebuild each declaration together with everything chained after it until the
-  // next declaration, so we can see `.choices(...)` on the same chain.
+  // next declaration, so we can see `.choices(...)` on the same chain. Continuation
+  // lines (including a wrapped `new Option(...)`) are kept; formatting must not
+  // change whether the guard can see a constraint.
   const chunks: string[] = [];
   let current = "";
-  for (const line of joined) {
+  for (const line of lines) {
     if (/^\.(option|addOption)\(/.test(line) || line.startsWith("program")) {
       if (current) chunks.push(current);
       current = line;
-    } else {
+    } else if (current) {
       current += " " + line;
     }
   }
@@ -75,13 +72,14 @@ describe("the CLI source declares options", () => {
 });
 
 describe("controlled vocabularies are enforced at the CLI boundary", () => {
-  it.each([
+  const cases: Array<[string, readonly string[]]> = [
     ["--strategy", GIT_STRATEGIES],
     ["--proxy", PROXY_PROVIDERS],
     ["--stream", LOG_STREAMS],
     ["--shell", SHELLS],
     ["--provider", SHARE_PROVIDERS],
-  ])("%s is constrained with choices()", (flag) => {
+  ];
+  it.each(cases)("%s is constrained with choices()", (flag) => {
     const decl = declarations.find((d) => d.flag === flag);
     expect(decl, `${flag} was not found in src/cli.ts`).toBeDefined();
     expect(decl!.statement).toMatch(/\.choices\(/);
@@ -102,7 +100,7 @@ describe("controlled vocabularies are enforced at the CLI boundary", () => {
     // committed, in case someone "simplifies" it back.
     for (const decl of declarations) {
       if (decl.statement.includes(".choices(")) {
-        expect(decl.statement).toMatch(/\.addOption\(new Option\(/);
+        expect(decl.statement).toMatch(/\.addOption\(\s*new Option\(/);
       }
     }
   });
@@ -150,9 +148,16 @@ describe("the vocabularies agree with the Zod schema", () => {
     const strategy = schema.match(/strategy:\s*z\.enum\(\[([^\]]*)\]\)/)?.[1];
     expect(strategy).toBeDefined();
 
-    const fromSchema = strategy!
-      .split(",")
-      .map((s) => s.trim().replace(/^["']|["']$/g, ""));
+    const fromSchema = strategy!.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
     expect(fromSchema.sort()).toEqual([...GIT_STRATEGIES].sort());
+  });
+
+  it("RUNTIME_PROVIDERS matches the runtime enum in schema.ts", () => {
+    const schema = readFileSync(join(root, "src", "config", "schema.ts"), "utf-8");
+    const runtime = schema.match(/runtime:\s*z\.enum\(\[([^\]]*)\]\)/)?.[1];
+    expect(runtime).toBeDefined();
+
+    const fromSchema = runtime!.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
+    expect(fromSchema.sort()).toEqual([...RUNTIME_PROVIDERS].sort());
   });
 });

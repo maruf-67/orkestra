@@ -1,15 +1,17 @@
-import { resolve, basename, join } from "node:path";
-import { writeFile, readFile, unlink, mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { resolve, basename } from "node:path";
 import { loadConfig } from "../config/loader.js";
+import { requireGitBranchName } from "../config/enums.js";
 import { providerRegistry } from "../deployment/providers/registry.js";
+import type { DeploymentContext } from "../deployment/providers/types.js";
 import { resolveBinaries } from "../services/mise-resolver.js";
 import { syncGitBranch } from "../deployment/git.js";
 import { freezeAgainstState, resolvePorts } from "../deployment/ports.js";
+import { acquireDeployLock } from "../deployment/lock.js";
 import { systemd } from "../services/systemd.js";
 import { getProject } from "../state/store.js";
 import { log, heading, spinner } from "../utils/logger.js";
 import { run } from "../utils/exec.js";
+import { errorMessage } from "../utils/errors.js";
 import prompts from "prompts";
 
 interface RedeployOptions {
@@ -19,26 +21,6 @@ interface RedeployOptions {
   yes?: boolean;
   skipBuild?: boolean;
   skipOptimize?: boolean;
-}
-
-function getLockFilePath(projectDir: string): string {
-  return join(projectDir, ".orkestra", "deploy.lock");
-}
-
-async function acquireLock(projectDir: string): Promise<void> {
-  const lockDir = join(projectDir, ".orkestra");
-  if (!existsSync(lockDir)) await mkdir(lockDir, { recursive: true });
-  const lockPath = getLockFilePath(projectDir);
-  if (existsSync(lockPath)) {
-    const info = await readFile(lockPath, "utf-8");
-    throw new Error(`Deployment locked! Another deployment is in progress.\nLock info: ${info}\nRemove ${lockPath} if stale.`);
-  }
-  await writeFile(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), type: "redeploy" }), "utf-8");
-}
-
-async function releaseLock(projectDir: string): Promise<void> {
-  const lockPath = getLockFilePath(projectDir);
-  if (existsSync(lockPath)) try { await unlink(lockPath); } catch {}
 }
 
 export async function redeploy(options: RedeployOptions) {
@@ -53,18 +35,20 @@ export async function redeploy(options: RedeployOptions) {
   }
 
   const projectName = existing.name || basename(projectDir);
-    const ports = resolvePorts(await loadConfig(projectDir), {
-      state: existing,
-      projectName,
-    });
+  const ports = resolvePorts(await loadConfig(projectDir, { strict: true }), {
+    state: existing,
+    projectName,
+  });
 
-    log.info(`Project:  ${projectName}`);
-    log.info(`Path:     ${projectDir}`);
-    log.info(`Domain:   ${ports.apiDomain} → localhost:${ports.apiPort} (frozen)`);
-    if (existing.reverbPort) {
-      log.info(`Reverb:   ${ports.reverbDomain ?? "(no domain)"} → localhost:${ports.reverbPort} (frozen)`);
-    }
-    log.dim("Proxy/hosts/ports will NOT be modified.");
+  log.info(`Project:  ${projectName}`);
+  log.info(`Path:     ${projectDir}`);
+  log.info(`Domain:   ${ports.apiDomain} → localhost:${ports.apiPort} (frozen)`);
+  if (existing.reverbPort) {
+    log.info(
+      `Reverb:   ${ports.reverbDomain ?? "(no domain)"} → localhost:${ports.reverbPort} (frozen)`,
+    );
+  }
+  log.dim("Proxy/hosts/ports will NOT be modified.");
 
   if (!options.yes) {
     const confirm = await prompts({
@@ -73,19 +57,30 @@ export async function redeploy(options: RedeployOptions) {
       message: `Redeploy ${projectName} (restart services ${ports.apiDomain}:${ports.apiPort})?`,
       initial: true,
     });
-    if (!confirm.proceed) { log.warn("Redeploy aborted."); return; }
+    if (!confirm.proceed) {
+      log.warn("Redeploy aborted.");
+      return;
+    }
   }
 
   const lockSpin = spinner("Acquiring redeploy lock...");
   lockSpin.start();
-  try { await acquireLock(projectDir); lockSpin.succeed("Lock acquired"); }
-  catch (e: any) { lockSpin.fail(e.message); process.exit(1); }
+  let releaseLock: () => Promise<void>;
+  try {
+    releaseLock = await acquireDeployLock(projectDir, "redeploy");
+    lockSpin.succeed("Lock acquired");
+  } catch (e) {
+    lockSpin.fail(errorMessage(e));
+    process.exit(1);
+  }
 
   const startTime = Date.now();
   try {
-    let config = await loadConfig(projectDir);
-    const initialBranch = options.branch || (config as any)?.deployment?.branch || "main";
-    const strategy = options.strategy || (config as any)?.deployment?.strategy || "reset";
+    let config = await loadConfig(projectDir, { strict: true });
+    const initialBranch = requireGitBranchName(
+      options.branch || config?.deployment?.branch || "main",
+    );
+    const strategy = options.strategy || config?.deployment?.strategy || "reset";
 
     // Freeze port/domain from state — never trust .orkestra.yml drift
     const frozenBase = freezeAgainstState(config, existing);
@@ -99,13 +94,13 @@ export async function redeploy(options: RedeployOptions) {
     log.info(`Branch:    ${initialBranch} (strategy: ${strategy})`);
     log.dim("Proxy/hosts/ports frozen — will NOT be modified.");
 
-    let context: any = {
+    const context: DeploymentContext = {
       projectDir,
       projectName,
       branch: initialBranch,
       config: frozenBase,
       binaries,
-      options: { dir: projectDir, strategy },
+      options: { dir: projectDir, branch: initialBranch, strategy },
     };
 
     // Step 1: git pull origin <branch> (like deploy) — then re-freeze port/domain
@@ -113,14 +108,14 @@ export async function redeploy(options: RedeployOptions) {
     gitSpin.start();
     try {
       const gitRes = await syncGitBranch(projectDir, initialBranch, strategy);
-      gitSpin.succeed(`Git synced ${gitRes.currentCommit.substring(0,7)}`);
+      gitSpin.succeed(`Git synced ${gitRes.currentCommit.substring(0, 7)}`);
       // Reload config after reset, then freeze deployed values over it so the
-    // in-memory context matches what is actually bound on the host.
-    const fresh = await loadConfig(projectDir);
-    context.config = freezeAgainstState(fresh ?? frozenBase, existing);
-    config = context.config;
-    } catch (err: any) {
-      gitSpin.fail(`Git sync failed: ${err.message}`);
+      // in-memory context matches what is actually bound on the host.
+      const fresh = await loadConfig(projectDir, { strict: true });
+      context.config = freezeAgainstState(fresh ?? frozenBase, existing);
+      config = context.config;
+    } catch (err) {
+      gitSpin.fail(`Git sync failed: ${errorMessage(err)}`);
       throw err;
     }
 
@@ -129,9 +124,9 @@ export async function redeploy(options: RedeployOptions) {
     depSpin.start();
     try {
       const depRes = await provider.installDependencies(context);
-      depSpin.succeed(`Dependencies in ${(depRes.durationMs/1000).toFixed(1)}s`);
-    } catch (err: any) {
-      depSpin.fail(`Install failed: ${err.message}`);
+      depSpin.succeed(`Dependencies in ${(depRes.durationMs / 1000).toFixed(1)}s`);
+    } catch (err) {
+      depSpin.fail(`Install failed: ${errorMessage(err)}`);
       throw err;
     }
 
@@ -141,10 +136,14 @@ export async function redeploy(options: RedeployOptions) {
         const php = binaries.php || "php";
         const clearSpin = spinner("Running php artisan optimize:clear (o:clear)...");
         clearSpin.start();
-        let clearRes = await run(php, ["artisan", "optimize:clear", "--no-interaction"], { cwd: projectDir });
+        const clearRes = await run(php, ["artisan", "optimize:clear", "--no-interaction"], {
+          cwd: projectDir,
+        });
         if (clearRes.exitCode !== 0) {
           // also try alias o:clear, then individual clears
-          const aliasRes = await run(php, ["artisan", "o:clear", "--no-interaction"], { cwd: projectDir });
+          const aliasRes = await run(php, ["artisan", "o:clear", "--no-interaction"], {
+            cwd: projectDir,
+          });
           if (aliasRes.exitCode !== 0) {
             await run(php, ["artisan", "config:clear", "--no-interaction"], { cwd: projectDir });
             await run(php, ["artisan", "route:clear", "--no-interaction"], { cwd: projectDir });
@@ -156,14 +155,18 @@ export async function redeploy(options: RedeployOptions) {
 
         const optSpin = spinner("Running php artisan optimize...");
         optSpin.start();
-        const optRes = await run(php, ["artisan", "optimize", "--no-interaction"], { cwd: projectDir });
+        const optRes = await run(php, ["artisan", "optimize", "--no-interaction"], {
+          cwd: projectDir,
+        });
         if (optRes.exitCode !== 0) {
           await run(php, ["artisan", "config:cache", "--no-interaction"], { cwd: projectDir });
           await run(php, ["artisan", "route:cache", "--no-interaction"], { cwd: projectDir });
           await run(php, ["artisan", "view:cache", "--no-interaction"], { cwd: projectDir });
         }
         optSpin.succeed("optimize done");
-        await run(php, ["artisan", "storage:link", "--no-interaction"], { cwd: projectDir }).catch(()=>{});
+        await run(php, ["artisan", "storage:link", "--no-interaction"], { cwd: projectDir }).catch(
+          () => {},
+        );
       }
 
       // Step 4: restart services (octane/queue/reverb) with frozen port — no Caddy/ports change
@@ -204,9 +207,9 @@ export async function redeploy(options: RedeployOptions) {
             );
           }
         }
-        srvSpin.succeed(`Services restarted (${serviceDefs.map(s=>s.type).join(", ")})`);
-      } catch (err: any) {
-        srvSpin.fail(`Service restart failed: ${err.message}`);
+        srvSpin.succeed(`Services restarted (${serviceDefs.map((s) => s.type).join(", ")})`);
+      } catch (err) {
+        srvSpin.fail(`Service restart failed: ${errorMessage(err)}`);
         throw err;
       }
     } else {
@@ -216,8 +219,8 @@ export async function redeploy(options: RedeployOptions) {
       try {
         await provider.prepare(context);
         prepSpin.succeed("Application preparation completed");
-      } catch (err: any) {
-        prepSpin.fail(`Preparation failed: ${err.message}`);
+      } catch (err) {
+        prepSpin.fail(`Preparation failed: ${errorMessage(err)}`);
         throw err;
       }
 
@@ -226,23 +229,25 @@ export async function redeploy(options: RedeployOptions) {
       if (!options.skipBuild) {
         const stopSpin = spinner(`Stopping ${webService}...`);
         stopSpin.start();
-        await systemd.stop(webService).catch(()=>{});
+        await systemd.stop(webService).catch(() => {});
         stopSpin.succeed("Stopped");
 
-        const buildSpin = spinner(`Building ${detection.framework} (${detection.buildCommand || "build"})...`);
+        const buildSpin = spinner(
+          `Building ${detection.framework} (${detection.buildCommand || "build"})...`,
+        );
         buildSpin.start();
         try {
           const buildRes = await provider.build(context);
-          buildSpin.succeed(`Build done in ${(buildRes.durationMs/1000).toFixed(1)}s`);
-        } catch (err: any) {
-          buildSpin.fail(`Build failed: ${err.message}`);
+          buildSpin.succeed(`Build done in ${(buildRes.durationMs / 1000).toFixed(1)}s`);
+        } catch (err) {
+          buildSpin.fail(`Build failed: ${errorMessage(err)}`);
           throw err;
         }
 
         const startSpin = spinner(`Starting ${webService}...`);
         startSpin.start();
         const serviceDefs = await provider.services(context, detection);
-        const webDef = serviceDefs.find(s=>s.type==="web") || serviceDefs[0];
+        const webDef = serviceDefs.find((s) => s.type === "web") || serviceDefs[0];
         if (webDef) {
           await systemd.installService(webDef.type, undefined, {
             projectName,
@@ -265,12 +270,14 @@ export async function redeploy(options: RedeployOptions) {
       }
     }
 
-    const dur = ((Date.now() - startTime)/1000).toFixed(1);
-    log.success(`Redeploy done in ${dur}s — ${ports.apiDomain}:${ports.apiPort} unchanged, Caddy untouched.`);
-  } catch (err: any) {
-    log.error(err.message || String(err));
+    const dur = ((Date.now() - startTime) / 1000).toFixed(1);
+    log.success(
+      `Redeploy done in ${dur}s — ${ports.apiDomain}:${ports.apiPort} unchanged, Caddy untouched.`,
+    );
+  } catch (err) {
+    log.error(errorMessage(err));
     process.exit(1);
   } finally {
-    await releaseLock(projectDir);
+    await releaseLock();
   }
 }

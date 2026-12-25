@@ -160,7 +160,7 @@ export class SystemdManager {
   async installService(
     type: ServiceType,
     templatePath: string | undefined,
-    options: SystemdServiceOptions
+    options: SystemdServiceOptions,
   ): Promise<string> {
     const user = options.user || userInfo().username || "www-data";
     const group = options.group || user;
@@ -199,45 +199,67 @@ export class SystemdManager {
     // templating, otherwise the `%%` produced here would be re-escaped.
     const unitContent = escapeSystemdSpecifiers(rawContent);
     const serviceName = this.getServiceName(options.projectName, type);
+    if (!isLinux()) {
+      throw new Error(
+        `Cannot install systemd service ${serviceName}: systemd is only supported on Linux ` +
+          `(current platform: ${process.platform}).`,
+      );
+    }
     const unitPath = join("/etc/systemd/system", serviceName);
 
-    if (isLinux()) {
-      await sudoWriteFile(unitPath, unitContent);
-      await this.daemonReload();
-      await this.enable(serviceName);
-    }
+    await sudoWriteFile(unitPath, unitContent);
+    await this.daemonReload();
+    await this.enable(serviceName);
 
     return serviceName;
   }
 
+  private assertLinux(action: string): void {
+    if (!isLinux()) {
+      throw new Error(
+        `Cannot ${action} systemd services: systemd is only supported on Linux ` +
+          `(current platform: ${process.platform}).`,
+      );
+    }
+  }
+
+  private assertSucceeded(
+    action: string,
+    res: { exitCode: number; stdout: string; stderr: string },
+  ): void {
+    if (res.exitCode !== 0) {
+      throw new Error(
+        `Failed to ${action}: ${res.stderr || res.stdout || `systemctl exited with ${res.exitCode}`}`,
+      );
+    }
+  }
+
   async daemonReload(): Promise<void> {
-    if (!isLinux()) return;
-    await run("systemctl", ["daemon-reload"], { sudo: true });
+    this.assertLinux("reload");
+    const res = await run("systemctl", ["daemon-reload"], { sudo: true });
+    this.assertSucceeded("reload systemd daemon", res);
   }
 
   async enable(serviceName: string): Promise<void> {
-    if (!isLinux()) return;
-    await run("systemctl", ["enable", serviceName], { sudo: true });
+    this.assertLinux("enable");
+    const res = await run("systemctl", ["enable", serviceName], { sudo: true });
+    this.assertSucceeded(`enable ${serviceName}`, res);
   }
 
   async start(serviceName: string): Promise<void> {
-    if (!isLinux()) return;
+    this.assertLinux("start");
     const res = await run("systemctl", ["start", serviceName], { sudo: true });
-    if (res.exitCode !== 0) {
-      throw new Error(`Failed to start ${serviceName}: ${res.stderr || res.stdout}`);
-    }
+    this.assertSucceeded(`start ${serviceName}`, res);
   }
 
   async restart(serviceName: string): Promise<void> {
-    if (!isLinux()) return;
+    this.assertLinux("restart");
     const res = await run("systemctl", ["restart", serviceName], { sudo: true });
-    if (res.exitCode !== 0) {
-      throw new Error(`Failed to restart ${serviceName}: ${res.stderr || res.stdout}`);
-    }
+    this.assertSucceeded(`restart ${serviceName}`, res);
   }
 
   async reload(serviceName: string): Promise<void> {
-    if (!isLinux()) return;
+    this.assertLinux("reload");
     const res = await run("systemctl", ["reload-or-restart", serviceName], { sudo: true });
     if (res.exitCode !== 0) {
       await this.restart(serviceName);
@@ -245,12 +267,13 @@ export class SystemdManager {
   }
 
   async stop(serviceName: string): Promise<void> {
-    if (!isLinux()) return;
-    await run("systemctl", ["stop", serviceName], { sudo: true });
+    this.assertLinux("stop");
+    const res = await run("systemctl", ["stop", serviceName], { sudo: true });
+    this.assertSucceeded(`stop ${serviceName}`, res);
   }
 
   async isActive(serviceName: string): Promise<boolean> {
-    if (!isLinux()) return true;
+    if (!isLinux()) return false;
     const res = await run("systemctl", ["is-active", serviceName]);
     return res.stdout.trim() === "active";
   }
@@ -286,10 +309,11 @@ export class SystemdManager {
     serviceNames: string[],
     settleMs = 2000,
   ): Promise<Array<"active" | "failed" | "inactive">> {
+    if (serviceNames.length === 0) return [];
+    this.assertLinux("restart");
     for (const name of serviceNames) {
       await this.restart(name);
     }
-    if (serviceNames.length === 0) return [];
 
     const deadline = Date.now() + settleMs;
     const states = new Map<string, "active" | "failed" | "inactive">();
@@ -308,25 +332,19 @@ export class SystemdManager {
       if ([...states.values()].includes("failed")) break;
     } while (Date.now() < deadline);
 
-    return serviceNames.map(
-      (name) => states.get(name) ?? "inactive",
-    );
+    return serviceNames.map((name) => states.get(name) ?? "inactive");
   }
 
   /** Recent journal lines for a unit, used to explain a failed start. */
   async journal(serviceName: string, lines = 15): Promise<string> {
-    if (!isLinux()) return "";
-    const res = await run("journalctl", [
-      "-u",
-      serviceName,
-      "-n",
-      String(lines),
-      "--no-pager",
-    ]);
+    if (!isLinux()) return ""; // journald is Linux-only; callers treat this as no logs available.
+    const res = await run("journalctl", ["-u", serviceName, "-n", String(lines), "--no-pager"]);
     return `${res.stdout || res.stderr || ""}`.trim();
   }
 
-  async getStatus(serviceName: string): Promise<"running" | "stopped" | "failed" | "inactive" | "unknown"> {
+  async getStatus(
+    serviceName: string,
+  ): Promise<"running" | "stopped" | "failed" | "inactive" | "unknown"> {
     if (!isLinux()) return "unknown";
     const res = await run("systemctl", ["is-active", serviceName]);
     const state = res.stdout.trim();

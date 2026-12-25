@@ -1,4 +1,3 @@
-
 export interface ProjectCapabilities {
   isLaravel: boolean;
   laravelVersion?: string;

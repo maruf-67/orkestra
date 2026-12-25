@@ -20,7 +20,7 @@ describe("MCP Tools & Handlers", () => {
 
   it("throws error for unknown tool", async () => {
     await expect(handleMcpToolCall("non_existent_tool", {})).rejects.toThrow(
-      "Unknown MCP tool: non_existent_tool"
+      "Unknown MCP tool: non_existent_tool",
     );
   });
 });

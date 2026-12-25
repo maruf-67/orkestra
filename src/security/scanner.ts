@@ -10,18 +10,31 @@ export interface SecurityReport {
   secrets: Awaited<ReturnType<typeof scanSecrets>>;
   injection: Awaited<ReturnType<typeof scanInjection>>;
   cve: Awaited<ReturnType<typeof scanCve>>;
+  auditTrailRecorded: boolean;
 }
 
-export async function runSecurityScan(dir: string, opts: { onlineCve?: boolean } = {}): Promise<SecurityReport> {
+export async function runSecurityScan(
+  dir: string,
+  opts: { onlineCve?: boolean } = {},
+): Promise<SecurityReport> {
   const [secrets, injection, cve] = await Promise.all([
     scanSecrets(dir),
     scanInjection(dir),
     scanCve(dir, { online: opts.onlineCve !== false }),
   ]);
-  const critical = secrets.filter(s => s.severity === "critical").length + injection.filter(s => s.severity === "critical").length;
-  const high = secrets.filter(s => s.severity === "high").length + injection.filter(s => s.severity === "high").length;
-  const medium = secrets.filter(s => s.severity === "medium").length + injection.filter(s => s.severity === "medium").length;
-  const cveCount = cve.reduce((a, r) => a + r.findings.length, 0);
+  const cveFindings = cve.flatMap((r) => r.findings);
+  const critical =
+    secrets.filter((s) => s.severity === "critical").length +
+    injection.filter((s) => s.severity === "critical").length +
+    cveFindings.filter((c) => c.severity === "critical").length;
+  const high =
+    secrets.filter((s) => s.severity === "high").length +
+    injection.filter((s) => s.severity === "high").length +
+    cveFindings.filter((c) => c.severity === "high").length;
+  const medium =
+    secrets.filter((s) => s.severity === "medium").length +
+    injection.filter((s) => s.severity === "medium").length;
+  const cveCount = cveFindings.length;
   const report: SecurityReport = {
     dir,
     generatedAt: new Date().toISOString(),
@@ -29,7 +42,13 @@ export async function runSecurityScan(dir: string, opts: { onlineCve?: boolean }
     secrets,
     injection,
     cve,
+    auditTrailRecorded: false,
   };
-  await appendAudit({ action: "security:scan", dir, result: "success", meta: { summary: report.summary } });
+  report.auditTrailRecorded = await appendAudit({
+    action: "security:scan",
+    dir,
+    result: "success",
+    meta: { summary: report.summary },
+  });
   return report;
 }

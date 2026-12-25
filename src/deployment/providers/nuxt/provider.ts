@@ -11,30 +11,26 @@ import type {
 } from "../types.js";
 import { run } from "../../../utils/exec.js";
 import { resolvePorts } from "../../ports.js";
+import { detectNodePackageManager, installNodeDependencies } from "../../node-dependencies.js";
+
+interface PackageJson {
+  name?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  scripts?: Record<string, string>;
+}
 
 export class NuxtProvider implements ApplicationProvider {
   readonly name = "nuxt";
   readonly framework = "nuxt";
 
-  private detectPackageManager(dir: string, explicitPm?: string): "bun" | "pnpm" | "npm" | "yarn" {
-    if (explicitPm && explicitPm !== "auto") {
-      return explicitPm as "bun" | "pnpm" | "npm" | "yarn";
-    }
-    // Top Priority: Bun, then pnpm, then npm, then yarn
-    if (existsSync(join(dir, "bun.lock")) || existsSync(join(dir, "bun.lockb"))) return "bun";
-    if (existsSync(join(dir, "pnpm-lock.yaml"))) return "pnpm";
-    if (existsSync(join(dir, "package-lock.json"))) return "npm";
-    if (existsSync(join(dir, "yarn.lock"))) return "yarn";
-    return "bun";
-  }
-
   async detect(dir: string): Promise<ApplicationDetection | null> {
     const pkgPath = join(dir, "package.json");
     if (!existsSync(pkgPath)) return null;
 
-    let pkg: any = null;
+    let pkg: PackageJson;
     try {
-      pkg = JSON.parse(await readFile(pkgPath, "utf-8"));
+      pkg = JSON.parse(await readFile(pkgPath, "utf-8")) as PackageJson;
     } catch {
       return null;
     }
@@ -46,7 +42,7 @@ export class NuxtProvider implements ApplicationProvider {
 
     if (!allDeps["nuxt"]) return null;
 
-    const pm = this.detectPackageManager(dir);
+    const pm = detectNodePackageManager(dir);
     const hasBun = Boolean(allDeps["bun"]) || pm === "bun";
 
     return {
@@ -65,39 +61,11 @@ export class NuxtProvider implements ApplicationProvider {
     };
   }
 
-  async installDependencies(context: DeploymentContext): Promise<{ durationMs: number; output: string }> {
-    const start = Date.now();
-    const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
-    let cmd = context.binaries[pm] || pm;
-    let args: string[] = [];
-
-    switch (pm) {
-      case "bun":
-        args = ["install", "--frozen-lockfile"];
-        break;
-      case "pnpm":
-        args = ["install", "--frozen-lockfile"];
-        break;
-      case "yarn":
-        args = ["install", "--immutable"];
-        break;
-      case "npm":
-        args = ["ci"];
-        break;
-    }
-
-    const res = await run(cmd, args, { cwd: context.projectDir });
-    if (res.exitCode !== 0) {
-      // Fallback to standard install if frozen lockfile fails
-      const fallback = await run(cmd, ["install"], { cwd: context.projectDir });
-      if (fallback.exitCode !== 0) {
-        throw new Error(`Failed to install dependencies with ${pm}:\n${fallback.stderr || fallback.stdout}`);
-      }
-      return { durationMs: Date.now() - start, output: fallback.stdout || fallback.stderr };
-    }
-
-    return { durationMs: Date.now() - start, output: res.stdout || res.stderr };
+  async installDependencies(
+    context: DeploymentContext,
+  ): Promise<{ durationMs: number; output: string }> {
+    const result = await installNodeDependencies(context);
+    return { durationMs: result.durationMs, output: result.output };
   }
 
   async prepare(_context: DeploymentContext): Promise<{ output?: string }> {
@@ -107,7 +75,7 @@ export class NuxtProvider implements ApplicationProvider {
   async build(context: DeploymentContext): Promise<{ durationMs: number; output: string }> {
     const start = Date.now();
     const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
+    const pm = detectNodePackageManager(context.projectDir, explicitPm);
     const cmd = context.binaries[pm] || pm;
 
     const res = await run(cmd, ["run", "build"], {
@@ -126,7 +94,7 @@ export class NuxtProvider implements ApplicationProvider {
 
   async services(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<ServiceDefinition[]> {
     const { apiPort: port } = resolvePorts(context.config, {
       projectName: context.projectName,
@@ -134,9 +102,9 @@ export class NuxtProvider implements ApplicationProvider {
     });
 
     const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
+    const pm = detectNodePackageManager(context.projectDir, explicitPm);
     const serverFile = join(context.projectDir, ".output", "server", "index.mjs");
-    let execStart = "";
+    let execStart: string;
 
     if (pm === "bun" || context.binaries.bun) {
       execStart = `${context.binaries.bun} ${serverFile}`;
@@ -161,7 +129,7 @@ export class NuxtProvider implements ApplicationProvider {
 
   async proxy(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<ProxyDefinition[]> {
     const { apiDomain: domain, apiPort: port } = resolvePorts(context.config, {
       projectName: context.projectName,
@@ -179,7 +147,7 @@ export class NuxtProvider implements ApplicationProvider {
 
   async healthChecks(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<HealthCheckDefinition[]> {
     const domain =
       (typeof context.config?.proxy === "object" ? context.config.proxy.api?.domain : undefined) ||

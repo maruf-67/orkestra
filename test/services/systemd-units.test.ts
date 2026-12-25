@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { SystemdManager, DEFAULT_TEMPLATES, type SystemdServiceOptions } from "../../src/services/systemd.js";
+import {
+  SystemdManager,
+  DEFAULT_TEMPLATES,
+  type SystemdServiceOptions,
+} from "../../src/services/systemd.js";
 import * as exec from "../../src/utils/exec.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +17,10 @@ import { join } from "node:path";
 
 const systemd = new SystemdManager();
 
-function render(type: keyof typeof DEFAULT_TEMPLATES, vars: Record<string, string | number | undefined>) {
+function render(
+  type: keyof typeof DEFAULT_TEMPLATES,
+  vars: Record<string, string | number | undefined>,
+) {
   return systemd.renderTemplate(DEFAULT_TEMPLATES[type], vars);
 }
 
@@ -141,7 +148,11 @@ describe("installService template selection", () => {
     const writeSpy = vi.spyOn(exec, "sudoWriteFile").mockResolvedValue(undefined);
     vi.spyOn(exec, "run").mockResolvedValue({ stdout: "", stderr: "", exitCode: 0 });
 
-    await systemd.installService("reverb", "/nonexistent/reverb.service", opts({ reverbPort: 8822 }));
+    await systemd.installService(
+      "reverb",
+      "/nonexistent/reverb.service",
+      opts({ reverbPort: 8822 }),
+    );
 
     // Only meaningful on Linux where installService actually writes the unit.
     if (writeSpy.mock.calls.length > 0) {

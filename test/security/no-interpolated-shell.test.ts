@@ -47,10 +47,9 @@ function readdirWithTypes(dir: string) {
   return readdirSync(dir, { withFileTypes: true });
 }
 
-const files = [
-  ...sourceFiles(join(root, "src")),
-  ...sourceFiles(join(root, "test")),
-].filter((f) => !f.includes(`${join("test", "fixtures")}`));
+const files = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "test"))].filter(
+  (f) => !f.includes(`${join("test", "fixtures")}`),
+);
 
 /** execSync calls whose argument is a plain string literal, with no interpolation. */
 function fixedStringExecSyncCalls(src: string): string[] {
@@ -144,7 +143,10 @@ describe("no interpolated execSync anywhere", () => {
       ["src/utils/laravel.ts", /execSync\(\s*`lsof[^\n]*\$\{/],
     ];
     for (const [file, pattern] of cases) {
-      expect(readFileSync(join(root, file), "utf-8"), `${file} still matches ${pattern}`).not.toMatch(pattern);
+      expect(
+        readFileSync(join(root, file), "utf-8"),
+        `${file} still matches ${pattern}`,
+      ).not.toMatch(pattern);
     }
   });
 
@@ -166,7 +168,9 @@ describe("fixed-string execSync is still allowed", () => {
   it("some sites legitimately need a shell for `|| true`", () => {
     // If this ever becomes empty the guard above is probably too strict.
     const fixed = files.flatMap((f) =>
-      fixedStringExecSyncCalls(readFileSync(f, "utf-8")).map((c) => `${f.replace(`${root}/`, "")}: ${c}`),
+      fixedStringExecSyncCalls(readFileSync(f, "utf-8")).map(
+        (c) => `${f.replace(`${root}/`, "")}: ${c}`,
+      ),
     );
     expect(fixed.length).toBeGreaterThan(0);
   });

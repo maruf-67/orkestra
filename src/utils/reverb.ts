@@ -40,7 +40,7 @@ export async function registerReverbDomain(
   domain: string,
   serverPort: number,
   ssl: boolean,
-  proxyPreference?: string
+  proxyPreference?: string,
 ): Promise<void> {
   const hosts = new HostsFileProvider();
   await hosts.add(domain);
@@ -61,7 +61,7 @@ export async function registerReverbDomain(
 export async function updateLaravelEnvForReverb(
   projectDir: string,
   config: ReverbConfig,
-  ssl: boolean
+  ssl: boolean,
 ): Promise<void> {
   const envPath = join(resolve(projectDir), ".env");
   if (!existsSync(envPath)) {
@@ -95,7 +95,8 @@ export async function updateLaravelEnvForReverb(
   ].join("\n");
 
   // Replace existing managed block or REVERB_ lines
-  const managedBlockRe = /# Laravel Reverb Configuration \(managed by orkestra\)[\s\S]*?REVERB_SERVER_PORT=\d+/;
+  const managedBlockRe =
+    /# Laravel Reverb Configuration \(managed by orkestra\)[\s\S]*?REVERB_SERVER_PORT=\d+/;
   const looseBlockRe = /REVERB_APP_KEY=[\s\S]*?REVERB_SERVER_PORT=\d+/;
 
   if (managedBlockRe.test(env)) {
@@ -121,7 +122,7 @@ export async function updateLaravelEnvForReverb(
  * Read existing REVERB_* values from .env (to pre-populate prompts).
  */
 export async function parseExistingReverbConfig(
-  projectDir: string
+  projectDir: string,
 ): Promise<Partial<ReverbConfig>> {
   const envPath = join(resolve(projectDir), ".env");
   if (!existsSync(envPath)) return {};
@@ -143,7 +144,7 @@ export async function parseExistingReverbConfig(
 
 /** Generate deterministic Reverb credentials from project name */
 export function generateReverbCredentials(
-  projectName: string
+  projectName: string,
 ): Pick<ReverbConfig, "appKey" | "appSecret" | "appId"> {
   const slug = projectName.toLowerCase().replace(/[^a-z0-9]/g, "-");
   return {
@@ -154,17 +155,16 @@ export function generateReverbCredentials(
 }
 
 /** Inject reverbPort + reverbDomain into a .orkestra.yml YAML string */
-export function injectReverbYaml(
-  yaml: string,
-  reverbPort: number,
-  reverbDomain: string
-): string {
-  const lines = yaml.trimEnd().split("\n").filter(
-    (l) =>
-      !l.startsWith("reverbPort:") &&
-      !l.startsWith("reverbDomain:") &&
-      !l.includes("Reverb WebSocket:")
-  );
+export function injectReverbYaml(yaml: string, reverbPort: number, reverbDomain: string): string {
+  const lines = yaml
+    .trimEnd()
+    .split("\n")
+    .filter(
+      (l) =>
+        !l.startsWith("reverbPort:") &&
+        !l.startsWith("reverbDomain:") &&
+        !l.includes("Reverb WebSocket:"),
+    );
 
   return (
     lines.join("\n") +

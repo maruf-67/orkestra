@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtemp, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HostsFileProvider, hostnamesInLine, lineMapsDomain } from "../../src/providers/hosts/hosts.js";
+import {
+  HostsFileProvider,
+  hostnamesInLine,
+  lineMapsDomain,
+} from "../../src/providers/hosts/hosts.js";
 import * as exec from "../../src/utils/exec.js";
 import { getPlatform } from "../../src/platform/index.js";
 
@@ -20,18 +24,17 @@ let original: string;
 beforeEach(async () => {
   const dir = await mkdtemp(join(tmpdir(), "ork-hosts-"));
   hostsFile = join(dir, "hosts");
-  original =
-    [
-      "127.0.0.1   localhost",
-      "::1         localhost ip6-localhost ip6-loopback",
-      "",
-      "127.0.0.1   api.texelbd.com",
-      "127.0.0.1   reverb.texelbd.com",
-      "",
-      "# a comment mentioning texelbd.com",
-      "192.168.1.5 workstation.local",
-      "",
-    ].join("\n");
+  original = [
+    "127.0.0.1   localhost",
+    "::1         localhost ip6-localhost ip6-loopback",
+    "",
+    "127.0.0.1   api.texelbd.com",
+    "127.0.0.1   reverb.texelbd.com",
+    "",
+    "# a comment mentioning texelbd.com",
+    "192.168.1.5 workstation.local",
+    "",
+  ].join("\n");
   await writeFile(hostsFile, original, "utf-8");
 
   vi.spyOn(exec, "sudoWriteFile").mockImplementation(async (path: string, content: string) => {

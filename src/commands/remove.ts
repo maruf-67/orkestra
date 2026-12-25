@@ -28,7 +28,7 @@ export async function remove(options: RemoveOptions = {}) {
       (p) =>
         p.name.toLowerCase() === options.project!.toLowerCase() ||
         p.domain.toLowerCase() === options.project!.toLowerCase() ||
-        p.path.toLowerCase().includes(options.project!.toLowerCase())
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (match) {
       project = match;
@@ -49,7 +49,9 @@ export async function remove(options: RemoveOptions = {}) {
   }
 
   if (!project) {
-    log.error(`Project not registered: ${options.project || projectDir}. Run \`orkestra list\` to view registered projects.`);
+    log.error(
+      `Project not registered: ${options.project || projectDir}. Run \`orkestra list\` to view registered projects.`,
+    );
     process.exit(1);
   }
 
@@ -86,11 +88,16 @@ export async function remove(options: RemoveOptions = {}) {
   if (isLinux()) {
     const svcSpin = spinner("Removing systemd services...");
     svcSpin.start();
-    const svcTypes: Array<"octane" | "queue" | "reverb" | "web"> = ["octane", "queue", "reverb", "web"];
+    const svcTypes: Array<"octane" | "queue" | "reverb" | "web"> = [
+      "octane",
+      "queue",
+      "reverb",
+      "web",
+    ];
     let svcCleaned = 0;
     const stillRunning: string[] = [];
     for (const t of svcTypes) {
-      const svc = systemd.getServiceName(project.name, t as any);
+      const svc = systemd.getServiceName(project.name, t);
       // Stopping and disabling are best-effort: the unit may not exist or may
       // already be inactive, and `orkestra remove` should not fail over that.
       // Failing to *stop* a unit that does exist is different — the process
@@ -106,7 +113,11 @@ export async function remove(options: RemoveOptions = {}) {
     }
     await run("systemctl", ["daemon-reload"], { sudo: true });
     await run("systemctl", ["reset-failed"], { sudo: true });
-    svcSpin.succeed(svcCleaned ? `Systemd services removed (${svcCleaned} units)` : "No systemd services to remove");
+    svcSpin.succeed(
+      svcCleaned
+        ? `Systemd services removed (${svcCleaned} units)`
+        : "No systemd services to remove",
+    );
 
     if (stillRunning.length > 0) {
       log.warn(`Could not stop: ${stillRunning.join(", ")}`);
@@ -171,16 +182,22 @@ async function removeLogs(projectDir: string, _projectName: string): Promise<boo
   }
 }
 
-async function collectReverbDomains(projectDir: string, project: any): Promise<string[]> {
+async function collectReverbDomains(projectDir: string, project: ProjectState): Promise<string[]> {
   const out: string[] = [];
   // from .orkestra.yml services.reverb.domain or reverbDomain
   try {
     const ymlPath = join(projectDir, ".orkestra.yml");
     if (existsSync(ymlPath)) {
       const raw = await readFile(ymlPath, "utf-8");
-      const yml: any = parseYaml(raw);
-      if (yml?.services?.reverb?.domain) out.push(String(yml.services.reverb.domain));
-      if (yml?.reverbDomain) out.push(String(yml.reverbDomain));
+      const yml: unknown = parseYaml(raw);
+      if (typeof yml === "object" && yml !== null) {
+        const record = yml as {
+          services?: { reverb?: { domain?: unknown } };
+          reverbDomain?: unknown;
+        };
+        if (record.services?.reverb?.domain) out.push(String(record.services.reverb.domain));
+        if (record.reverbDomain) out.push(String(record.reverbDomain));
+      }
     }
   } catch {}
   // from project state metadata if present

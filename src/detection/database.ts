@@ -68,7 +68,10 @@ async function detectFromDockerCompose(dir: string): Promise<string[]> {
 async function detectFromPackageJson(dir: string): Promise<string[]> {
   try {
     const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf-8"));
-    const allDeps: Record<string, unknown> = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    const allDeps: Record<string, unknown> = {
+      ...(pkg.dependencies || {}),
+      ...(pkg.devDependencies || {}),
+    };
     const dbs: string[] = [];
 
     if (allDeps["pg"] || allDeps["postgres"]) dbs.push("postgresql");

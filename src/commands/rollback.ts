@@ -8,6 +8,7 @@ import { optimizeLaravel } from "../deployment/laravel.js";
 import { servicesManager } from "../services/manager.js";
 import { detectCapabilities } from "../deployment/detector.js";
 import { performDeploymentHealthChecks } from "../deployment/health.js";
+import { errorMessage } from "../utils/errors.js";
 
 interface RollbackOptions {
   dir?: string;
@@ -20,7 +21,7 @@ export async function rollback(options: RollbackOptions) {
   heading("Rollback Deployment");
 
   const projectDir = resolve(options.dir || process.cwd());
-  const config = await loadConfig(projectDir);
+  const config = await loadConfig(projectDir, { strict: true });
   const projectName = options.project || config?.name || basename(projectDir);
 
   const history = await getDeploymentHistory(projectName, 5);
@@ -97,9 +98,9 @@ export async function rollback(options: RollbackOptions) {
     });
 
     spin.succeed(`Successfully rolled back to ${targetCommit.substring(0, 7)}`);
-    log.success(`Rollback completed in ${(health.overallHealthy ? "healthy" : "warning")} state.`);
-  } catch (err: any) {
-    spin.fail(`Rollback failed: ${err.message}`);
+    log.success(`Rollback completed in ${health.overallHealthy ? "healthy" : "warning"} state.`);
+  } catch (err) {
+    spin.fail(`Rollback failed: ${errorMessage(err)}`);
     process.exit(1);
   }
 }

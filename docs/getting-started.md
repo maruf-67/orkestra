@@ -35,6 +35,7 @@ orkestra init
 ```
 
 This will:
+
 - Detect your framework (Next.js, Nuxt, Laravel, etc.)
 - Create `.orkestra.yml` configuration
 - Register with your proxy (Caddy)
@@ -48,6 +49,7 @@ orkestra up
 ```
 
 Your server is now running with:
+
 - Local URL: `http://localhost:3000`
 - Domain URL: `https://my-app.dev.com`
 

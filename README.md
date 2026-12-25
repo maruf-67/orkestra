@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
 [![Bun](https://img.shields.io/badge/bun-%3E%3D1.4-black.svg)](https://bun.sh)
-[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)]()
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](<>)
 
 Orkestra orchestrates local workspace environments and automates production cloud server deployments (**Laravel**, **Next.js**, **Nuxt**) with **Systemd process supervision**, **Caddy reverse proxying**, **Mise runtime management** (PHP 8.4, Bun 1.4+, Node.js, Composer), **real-time observability** (`orkestra monitor`), and native **Model Context Protocol (MCP)** AI server integration.
 
@@ -16,7 +16,7 @@ Orkestra orchestrates local workspace environments and automates production clou
 
 - **Multi-Framework Application Providers**: Pluggable provider architecture for **Laravel** (Octane, Queue Workers, Reverb WebSockets), **Next.js** (SSR Web), and **Nuxt** (Nitro SSR).
 - **Runtime Abstraction**: First-class support for **Bun (1.4+)**, **Node.js**, and **PHP 8.4**, dynamically resolved via **Mise** or system binaries.
-- **Package Manager Intelligence**: Auto-detects `bun`, `pnpm`, `yarn`, `npm`, and `composer` with frozen/immutable lockfile installations (`--frozen-lockfile`, `--immutable`, `ci`).
+- **Production-Only Installs**: Auto-detects `bun`, `pnpm`, `yarn`, `npm`, and `composer`. Deploy, redeploy, and rollback always omit dev dependencies (`bun install --production`, `pnpm install --prod`, `npm ci --omit=dev`, `yarn install --production`, `composer install --no-dev --optimize-autoloader`) with lockfile-first installs and production-safe fallbacks.
 - **Systemd Supervision & Reliability**: Native Systemd templates without PM2 overhead, auto-restarts, worker recycling, and zero-downtime reloads.
 - **Automatic Caddy Proxy**: Instant public Let's Encrypt / ZeroSSL HTTPS certificates and `tls internal` for local development.
 - **Live System Observability**: `orkestra monitor` displays CPU, RAM, Disk, Load, Systemd process metrics (`MemoryCurrent`, `CPUUsageNSec`), crash-loop detection, and infrastructure health (Caddy, Redis, PostgreSQL, MySQL).
@@ -66,21 +66,35 @@ orkestra rollback
 
 ## Commands Reference
 
-| Command | Description |
-|---------|-------------|
-| `orkestra deploy` | One-command deployment (Git sync, dependencies, build, systemd, Caddy, health checks) |
-| `orkestra monitor` | Real-time system, infrastructure, and systemd application observability dashboard |
-| `orkestra inspect` | Deep inspection of project framework, package manager, runtimes, and databases |
-| `orkestra services` | Live status of application services (Octane, Queue, Reverb, Web SSR) and databases |
-| `orkestra rollback` | Instant rollback to the previous or a specific commit SHA |
-| `orkestra mcp` | Starts the Model Context Protocol (MCP) server for AI agents |
-| `orkestra init` | Initialize and register project with proxy, hosts, and SSL |
-| `orkestra up` | Start dev server in background or foreground |
-| `orkestra down` | Stop running project server |
-| `orkestra status` | Show project status and allocated ports |
-| `orkestra logs` | View server output and error logs |
-| `orkestra doctor` | Verify system runtimes, proxies, package managers, and databases |
-| `orkestra share` | Share local project publicly via tunnel |
+| Command                | Description                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `orkestra deploy`      | One-command deployment (Git sync, dependencies, build, systemd, Caddy, health checks)     |
+| `orkestra redeploy`    | Pull, reinstall production dependencies, rebuild and restart without changing ports/proxy |
+| `orkestra monitor`     | Real-time system, infrastructure, and systemd application observability dashboard         |
+| `orkestra inspect`     | Deep inspection of project framework, package manager, runtimes, and databases            |
+| `orkestra services`    | Live status of application services (Octane, Queue, Reverb, Web SSR) and databases        |
+| `orkestra rollback`    | Instant rollback to the previous or a specific commit SHA                                 |
+| `orkestra mcp`         | Starts the Model Context Protocol (MCP) server for AI agents                              |
+| `orkestra init`        | Initialize and register project with proxy, hosts, and SSL                                |
+| `orkestra up`          | Start dev server in background or foreground (`--all`, `--foreground`)                    |
+| `orkestra start`       | Start production server (build by default; use `--no-build` to skip)                      |
+| `orkestra down`        | Stop running project server or pause deployed systemd services                            |
+| `orkestra restart`     | Restart the local dev server                                                              |
+| `orkestra status`      | Show project status and allocated ports (`--json`, `--watch`)                             |
+| `orkestra logs`        | View server output and error logs (`--follow`, `--since`, `--stream`)                     |
+| `orkestra shell`       | Open a shell with the project environment variables                                       |
+| `orkestra list`        | List all registered projects                                                              |
+| `orkestra remove`      | Remove a project's config, proxy, hosts, certs, logs, and services                        |
+| `orkestra open`        | Open the project URL in the default browser                                               |
+| `orkestra db`          | Database management (`list`, `create`, `drop`)                                            |
+| `orkestra env`         | Environment variable management (`--set`, `--get`)                                        |
+| `orkestra docker`      | Docker Compose management (`list`, `up`, `down`, `status`)                                |
+| `orkestra check`       | Validate `.orkestra.yml` and check frameworks, proxy, and ports                           |
+| `orkestra audit`       | Security bundle: secrets/PII, injection/validation, CVE checks and audit trail            |
+| `orkestra security`    | Alias for `orkestra audit`                                                                |
+| `orkestra doctor`      | Verify system runtimes, proxies, package managers, and databases                          |
+| `orkestra share`       | Share local project publicly via tunnel (`--stop`, `--status`, `--url`)                   |
+| `orkestra completions` | Generate shell completion scripts                                                         |
 
 ---
 
@@ -166,6 +180,7 @@ Orkestra includes a built-in MCP server that exposes tools to AI coding assistan
 ```
 
 ### Available MCP Tools:
+
 - `orkestra_deploy`: Autonomous deployment execution with dry-run/migration controls.
 - `orkestra_monitor`: Live system, infrastructure, and application process performance metrics.
 - `orkestra_inspect`: Project framework, package manager, runtime, and database metadata.

@@ -1,13 +1,14 @@
-import { resolve, join } from "node:path";
-import { readFile } from "node:fs/promises";
+import { resolve, join, basename } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { log, heading, spinner } from "../utils/logger.js";
 import { validateConfig } from "../config/schema.js";
 import { detectFramework } from "../detection/framework.js";
 import { detectProxy } from "../detection/proxy.js";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import prompts from "prompts";
 import { isWindows } from "../platform/index.js";
+import { errorMessage } from "../utils/errors.js";
 
 interface CheckOptions {
   dir?: string;
@@ -19,6 +20,18 @@ interface CheckResult {
   errors: string[];
   warnings: string[];
   suggestions: string[];
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function zodIssues(error: unknown): Array<{ path: unknown[]; message: string }> | null {
+  const issues = (error as { issues?: unknown })?.issues;
+  if (!Array.isArray(issues)) return null;
+  return issues as Array<{ path: unknown[]; message: string }>;
 }
 
 export async function check(options: CheckOptions) {
@@ -37,36 +50,50 @@ export async function check(options: CheckOptions) {
   const configPath = join(projectDir, ".orkestra.yml");
   if (!existsSync(configPath)) {
     log.warn("No .orkestra.yml found in this directory");
-    log.dim("Run 'orkestra init' to create one");
 
-    // Offer to create
     if (options.fix) {
       const response = await prompts({
         type: "confirm",
         name: "value",
-        message: "Create .orkestra.yml now?",
+        message: "Create a starter .orkestra.yml now?",
         initial: true,
       });
 
       if (response.value) {
-        log.info("Run 'orkestra init' to create configuration");
+        // Actually create the file instead of claiming it was fixed and telling
+        // the user to run another command.
+        const framework = await detectFramework(projectDir);
+        const starter: Record<string, unknown> = { name: basename(projectDir) };
+        if (framework) {
+          starter.framework = framework.name;
+          starter.port = framework.port;
+        }
+        await writeFile(configPath, stringifyYaml(starter), "utf-8");
+        log.success(`Created ${configPath}`);
+      } else {
+        log.dim("Run 'orkestra init' to create one");
+        return;
       }
+    } else {
+      log.dim("Run 'orkestra init' to create one");
+      return;
     }
-    return;
   }
 
   // 2. Read and parse config
   log.info(`Checking ${configPath}`);
-  let rawConfig: any;
+  let rawConfig: unknown;
   try {
     const content = await readFile(configPath, "utf-8");
     rawConfig = parseYaml(content);
   } catch (error) {
-    results.errors.push(`Failed to parse YAML: ${error}`);
+    results.errors.push(`Failed to parse YAML: ${errorMessage(error)}`);
     results.valid = false;
     printResults(results);
+    process.exitCode = 1;
     return;
   }
+  const raw = asRecord(rawConfig);
 
   // 3. Validate with Zod schema
   const spin = spinner("Validating configuration...");
@@ -75,14 +102,15 @@ export async function check(options: CheckOptions) {
   try {
     validateConfig(rawConfig);
     spin.succeed("Configuration is valid");
-  } catch (error: any) {
+  } catch (error) {
     spin.fail("Configuration has errors");
-    if (error.errors) {
-      for (const err of error.errors) {
+    const issues = zodIssues(error);
+    if (issues) {
+      for (const err of issues) {
         results.errors.push(`${err.path.join(".")}: ${err.message}`);
       }
     } else {
-      results.errors.push(error.message);
+      results.errors.push(errorMessage(error));
     }
     results.valid = false;
   }
@@ -93,8 +121,10 @@ export async function check(options: CheckOptions) {
   const framework = await detectFramework(projectDir);
   if (framework) {
     fwSpin.succeed(`Framework: ${framework.name} ${framework.version}`);
-    if (rawConfig.framework && rawConfig.framework !== framework.name) {
-      results.warnings.push(`Config says "${rawConfig.framework}" but detected "${framework.name}"`);
+    if (raw.framework && raw.framework !== framework.name) {
+      results.warnings.push(
+        `Config says "${String(raw.framework)}" but detected "${framework.name}"`,
+      );
     }
   } else {
     fwSpin.fail("No framework detected");
@@ -104,7 +134,8 @@ export async function check(options: CheckOptions) {
   // 5. Check proxy availability
   const proxySpin = spinner("Checking proxy...");
   proxySpin.start();
-  const proxy = await detectProxy(rawConfig.proxy);
+  const proxyPreference = typeof raw.proxy === "string" ? raw.proxy : undefined;
+  const proxy = await detectProxy(proxyPreference);
   if (proxy) {
     proxySpin.succeed(`Proxy: ${proxy.name}`);
   } else {
@@ -114,25 +145,26 @@ export async function check(options: CheckOptions) {
   }
 
   // 6. Check port availability
-  if (rawConfig.port) {
-    const portSpin = spinner(`Checking port ${rawConfig.port}...`);
+  if (typeof raw.port === "number") {
+    const portSpin = spinner(`Checking port ${raw.port}...`);
     portSpin.start();
-    const portAvailable = await isPortAvailable(rawConfig.port);
+    const portAvailable = await isPortAvailable(raw.port);
     if (portAvailable) {
-      portSpin.succeed(`Port ${rawConfig.port} is available`);
+      portSpin.succeed(`Port ${raw.port} is available`);
     } else {
-      portSpin.succeed(`Port ${rawConfig.port} is in use`);
-      results.warnings.push(`Port ${rawConfig.port} may be occupied by another process`);
+      portSpin.succeed(`Port ${raw.port} is in use`);
+      results.warnings.push(`Port ${raw.port} may be occupied by another process`);
     }
   }
 
   // 7. Check startCommand if framework detected but no scripts
-  if (framework && !rawConfig.startCommand) {
+  if (framework && !raw.startCommand) {
     const pkgPath = join(projectDir, "package.json");
     if (existsSync(pkgPath)) {
       try {
-        const pkg = JSON.parse(await readFile(pkgPath, "utf-8"));
-        if (!pkg.scripts?.dev && !pkg.scripts?.start) {
+        const pkg = asRecord(JSON.parse(await readFile(pkgPath, "utf-8")));
+        const scripts = asRecord(pkg.scripts);
+        if (!scripts.dev && !scripts.start) {
           results.warnings.push("No 'dev' or 'start' script in package.json");
           results.suggestions.push("Add startCommand to .orkestra.yml");
         }
@@ -147,6 +179,7 @@ export async function check(options: CheckOptions) {
 
   // Print results
   printResults(results);
+  if (!results.valid) process.exitCode = 1;
 
   // Offer to fix issues
   if (!results.valid && options.fix) {
@@ -158,7 +191,7 @@ export async function check(options: CheckOptions) {
     });
 
     if (response.value) {
-      await fixIssues(projectDir, results);
+      await fixIssues(results);
     }
   }
 }
@@ -208,19 +241,21 @@ function printResults(results: CheckResult) {
   }
 }
 
-async function fixIssues(_projectDir: string, results: CheckResult) {
+/**
+ * Report only fixes that actually happened.
+ *
+ * The previous implementation printed "Fixes applied" without modifying any
+ * file, which made `orkestra check --fix` exit successfully on a broken config.
+ */
+async function fixIssues(results: CheckResult): Promise<void> {
   log.info("Attempting to fix issues...");
 
-  // Fix missing startCommand
-  if (results.warnings.some(w => w.includes("startCommand"))) {
-    log.dim("Adding startCommand to config...");
-    // Could auto-detect from package.json scripts
-  }
-
-  // Fix port conflicts
-  if (results.warnings.some(w => w.includes("Port"))) {
-    log.dim("Port conflict detected - orkestra will auto-find available port");
-  }
-
-  log.success("Fixes applied. Run 'orkestra check' again to verify.");
+  // None of the schema/YAML validation errors can be repaired safely without
+  // knowing what value the operator intended. Say so instead of faking success.
+  log.warn("No automatic fixes are available for these configuration errors.");
+  log.dim(
+    "Edit .orkestra.yml to correct the fields listed above, then run 'orkestra check' again.",
+  );
+  process.exitCode = 1;
+  void results;
 }

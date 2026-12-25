@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { resolvePorts, freezeAgainstState, DEFAULT_API_PORT, DEFAULT_REVERB_PORT } from "../../src/deployment/ports.js";
+import {
+  resolvePorts,
+  freezeAgainstState,
+  DEFAULT_API_PORT,
+  DEFAULT_REVERB_PORT,
+} from "../../src/deployment/ports.js";
 import type { OrkestraConfig } from "../../src/config/schema.js";
 import type { ProjectState } from "../../src/state/store.js";
 
@@ -82,9 +87,12 @@ describe("resolvePorts precedence", () => {
     // Regression: the API chain ended with `services.reverb.domain`, so a config
     // that only declared a realtime domain served the public API from the
     // WebSocket host.
-    const r = resolvePorts({
-      services: { reverb: { domain: "reverb.example.com" } },
-    } as OrkestraConfig, { projectName: "api" });
+    const r = resolvePorts(
+      {
+        services: { reverb: { domain: "reverb.example.com" } },
+      } as OrkestraConfig,
+      { projectName: "api" },
+    );
 
     expect(r.apiDomain).toBe("api.dev.com");
     expect(r.apiDomain).not.toBe("reverb.example.com");
@@ -195,7 +203,10 @@ describe("deployed state wins over reverted config", () => {
 
   it("state overrides a structured proxy endpoint too", () => {
     const reverted = {
-      proxy: { api: { domain: "old.example.com", port: 9999 }, realtime: { domain: "ws.old.example.com", port: 7000 } },
+      proxy: {
+        api: { domain: "old.example.com", port: 9999 },
+        realtime: { domain: "ws.old.example.com", port: 7000 },
+      },
     } as unknown as OrkestraConfig;
 
     const r = resolvePorts(reverted, {
@@ -229,10 +240,16 @@ describe("freezeAgainstState", () => {
   it("writes frozen values into both structured and flat fields", () => {
     const cfg = {
       port: 8000,
-      proxy: { api: { domain: "old.com", port: 8000 }, realtime: { domain: "ws.old.com", port: 8080 } },
+      proxy: {
+        api: { domain: "old.com", port: 8000 },
+        realtime: { domain: "ws.old.com", port: 8080 },
+      },
     } as unknown as OrkestraConfig;
 
-    const merged = freezeAgainstState(cfg, state({ reverbPort: 8822, reverbDomain: "reverb.texelbd.com" }))!;
+    const merged = freezeAgainstState(
+      cfg,
+      state({ reverbPort: 8822, reverbDomain: "reverb.texelbd.com" }),
+    )!;
 
     expect(merged.port).toBe(8022);
     expect(merged.domain).toBe("api.texelbd.com");

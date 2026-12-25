@@ -40,7 +40,19 @@ function describeIssues(err: unknown): string {
  * An invalid config now reports which fields were wrong; the return value is
  * unchanged so callers keep degrading gracefully rather than crashing.
  */
-export async function loadConfig(dir: string): Promise<OrkestraConfig | null> {
+export interface LoadConfigOptions {
+  /**
+   * Refuse to fall back to defaults when the config exists but is unusable.
+   * Destructive deployment commands use this so a typo cannot silently deploy
+   * the default branch with the default reset strategy.
+   */
+  strict?: boolean;
+}
+
+export async function loadConfig(
+  dir: string,
+  options: LoadConfigOptions = {},
+): Promise<OrkestraConfig | null> {
   const configPath = join(dir, CONFIG_FILE);
   if (!existsSync(configPath)) return null;
 
@@ -49,9 +61,17 @@ export async function loadConfig(dir: string): Promise<OrkestraConfig | null> {
     const content = await readFile(configPath, "utf-8");
     data = parseYaml(content);
   } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    if (options.strict) {
+      throw new Error(
+        `Could not parse ${configPath}: ${detail}. ` +
+          `Refusing to continue with default deployment settings.`,
+        { cause: err },
+      );
+    }
     log.warn(
-      `Could not parse ${configPath}: ${err instanceof Error ? err.message : String(err)}. ` +
-      `Falling back to defaults — the configured domain, port and proxy are being ignored.`,
+      `Could not parse ${configPath}: ${detail}. ` +
+        `Falling back to defaults — the configured domain, port and proxy are being ignored.`,
     );
     return null;
   }
@@ -59,9 +79,17 @@ export async function loadConfig(dir: string): Promise<OrkestraConfig | null> {
   try {
     return validateConfig(data);
   } catch (err) {
+    const detail = describeIssues(err);
+    if (options.strict) {
+      throw new Error(
+        `${configPath} is invalid: ${detail}. ` +
+          `Fix the configuration before running a deployment command.`,
+        { cause: err },
+      );
+    }
     log.warn(
-      `${configPath} is invalid: ${describeIssues(err)}. ` +
-      `Falling back to defaults — the configured domain, port and proxy are being ignored.`,
+      `${configPath} is invalid: ${detail}. ` +
+        `Falling back to defaults — the configured domain, port and proxy are being ignored.`,
     );
     return null;
   }

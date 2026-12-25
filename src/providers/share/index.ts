@@ -3,15 +3,13 @@ import { LocalTunnelShare } from "./localtunnel.js";
 
 export type { ShareProvider, ShareOptions, ShareSession, ShareStatus } from "./types.js";
 
-const providers: ShareProvider[] = [
-  new LocalTunnelShare(),
-];
+const providers: ShareProvider[] = [new LocalTunnelShare()];
 
 export async function detectShareProvider(preferred?: string): Promise<ShareProvider | null> {
   // If preferred provider specified, try that first
   if (preferred) {
-    const provider = providers.find(p => p.name === preferred);
-    if (provider && await provider.detect()) {
+    const provider = providers.find((p) => p.name === preferred);
+    if (provider && (await provider.detect())) {
       return provider;
     }
   }

@@ -27,7 +27,12 @@ const read = (rel: string) => readFileSync(join(root, rel), "utf-8");
 
 describe("selectDevPort precedence", () => {
   it("prefers the CLI flag over everything", () => {
-    const d = selectDevPort({ cliPort: 1111, configPort: 2222, statePort: 3333, frameworkPort: 4444 });
+    const d = selectDevPort({
+      cliPort: 1111,
+      configPort: 2222,
+      statePort: 3333,
+      frameworkPort: 4444,
+    });
     expect(d).toMatchObject({ port: 1111, source: "cli", moved: false, requestedPort: 1111 });
   });
 
@@ -176,7 +181,7 @@ describe("the drift regression, stated directly", () => {
   it("a restart onto the recorded port does not move the app", async () => {
     // The monitor sees the port as occupied only because a scan without a project
     // path mistakes the project's own binding for a conflict.
-    let occupiedBySelf = true;
+    const occupiedBySelf = true;
     const p: PortProbes = {
       isPortOccupied: async () => occupiedBySelf,
       findAvailablePort: async (start, forProject) => {

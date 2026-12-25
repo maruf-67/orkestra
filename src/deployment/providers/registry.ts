@@ -19,7 +19,7 @@ export class ProviderRegistry {
   }
 
   async resolve(
-    dir: string
+    dir: string,
   ): Promise<{ provider: ApplicationProvider; detection: ApplicationDetection } | null> {
     for (const provider of this.providers) {
       const detection = await provider.detect(dir);

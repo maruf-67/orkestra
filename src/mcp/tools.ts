@@ -28,6 +28,7 @@ import {
   requireCommitSha,
   requirePort,
   requireLimit,
+  requireGitBranchName,
 } from "../config/enums.js";
 
 export interface McpToolDefinition {
@@ -35,7 +36,7 @@ export interface McpToolDefinition {
   description: string;
   inputSchema: {
     type: "object";
-    properties: Record<string, any>;
+    properties: Record<string, unknown>;
     required?: string[];
   };
 }
@@ -43,14 +44,22 @@ export interface McpToolDefinition {
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "orkestra_deploy",
-    description: "Deploy a Laravel, Next.js, or Nuxt project with Git sync, Dependencies, Build, Systemd services, Caddy reverse proxy, and Health checks.",
+    description:
+      "Deploy a Laravel, Next.js, or Nuxt project with Git sync, Dependencies, Build, Systemd services, Caddy reverse proxy, and Health checks.",
     inputSchema: {
       type: "object",
       properties: {
         dir: { type: "string", description: "Absolute path to the project directory" },
         branch: { type: "string", description: "Git branch to deploy (e.g. main)" },
-        strategy: { type: "string", enum: ["reset", "pull"], description: "Git sync strategy (default: reset)" },
-        dryRun: { type: "boolean", description: "If true, simulates the deployment without executing destructive actions" },
+        strategy: {
+          type: "string",
+          enum: ["reset", "pull"],
+          description: "Git sync strategy (default: reset)",
+        },
+        dryRun: {
+          type: "boolean",
+          description: "If true, simulates the deployment without executing destructive actions",
+        },
         noMigrate: { type: "boolean", description: "If true, skips database migrations" },
         noRestart: { type: "boolean", description: "If true, skips restarting services" },
       },
@@ -58,7 +67,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_monitor",
-    description: "Collect real-time system performance metrics (CPU, RAM, Disk, Load), infrastructure services (Caddy, Redis, PostgreSQL, MySQL), and application systemd process metrics.",
+    description:
+      "Collect real-time system performance metrics (CPU, RAM, Disk, Load), infrastructure services (Caddy, Redis, PostgreSQL, MySQL), and application systemd process metrics.",
     inputSchema: {
       type: "object",
       properties: {
@@ -68,7 +78,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_inspect",
-    description: "Inspect project framework, package manager, runtimes (Node/Bun/PHP), ports, services, database drivers, and reverse proxy settings.",
+    description:
+      "Inspect project framework, package manager, runtimes (Node/Bun/PHP), ports, services, database drivers, and reverse proxy settings.",
     inputSchema: {
       type: "object",
       properties: {
@@ -78,7 +89,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_status",
-    description: "Get the status of all registered Orkestra projects, local URLs, ports, and running process IDs.",
+    description:
+      "Get the status of all registered Orkestra projects, local URLs, ports, and running process IDs.",
     inputSchema: {
       type: "object",
       properties: {
@@ -88,7 +100,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_services_status",
-    description: "Inspect live systemd service status for Octane, Queue Workers, Reverb WebSockets, Next/Nuxt Web SSR, Caddy, Redis, and MySQL.",
+    description:
+      "Inspect live systemd service status for Octane, Queue Workers, Reverb WebSockets, Next/Nuxt Web SSR, Caddy, Redis, and MySQL.",
     inputSchema: {
       type: "object",
       properties: {
@@ -103,7 +116,11 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       type: "object",
       properties: {
         serviceName: { type: "string", description: "Name of the systemd unit or system service" },
-        action: { type: "string", enum: ["start", "stop", "restart", "reload"], description: "Action to perform" },
+        action: {
+          type: "string",
+          enum: ["start", "stop", "restart", "reload"],
+          description: "Action to perform",
+        },
       },
       required: ["serviceName", "action"],
     },
@@ -122,7 +139,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_health_check",
-    description: "Run comprehensive health checks against an API endpoint, WebSocket port, and active systemd units.",
+    description:
+      "Run comprehensive health checks against an API endpoint, WebSocket port, and active systemd units.",
     inputSchema: {
       type: "object",
       properties: {
@@ -134,7 +152,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_rollback",
-    description: "Rollback a project deployment to the previous successful commit or a specific commit SHA.",
+    description:
+      "Rollback a project deployment to the previous successful commit or a specific commit SHA.",
     inputSchema: {
       type: "object",
       properties: {
@@ -146,7 +165,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "orkestra_audit",
-    description: "Full security audit bundle: leak/hardcoded secrets & PII (AWS keys, private keys, passwords, credit cards, BD NID/phone), injection/validation gaps (SQLi, command injection, XSS, missing zod/FormRequest), online CVE via npm audit + composer audit, and appends to audit trail (~/.orkestra/audit.log.jsonl). Use for Orkestra itself and Texel apps.",
+    description:
+      "Full security audit bundle: leak/hardcoded secrets & PII (AWS keys, private keys, passwords, credit cards, BD NID/phone), injection/validation gaps (SQLi, command injection, XSS, missing zod/FormRequest), online CVE via npm audit + composer audit, and appends to audit trail (~/.orkestra/audit.log.jsonl). Use for Orkestra itself and Texel apps.",
     inputSchema: {
       type: "object",
       properties: {
@@ -192,27 +212,50 @@ export const MCP_TOOLS: McpToolDefinition[] = [
  * Validating at this boundary means a bad value is refused before it reaches git,
  * systemd or the filesystem.
  */
-export async function handleMcpToolCall(name: string, args: Record<string, any>): Promise<any> {
+function optionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "boolean") {
+    throw new Error(`Invalid ${field}: expected a boolean.`);
+  }
+  return value;
+}
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new Error(`Invalid ${field}: expected a string.`);
+  }
+  return value;
+}
+
+export async function handleMcpToolCall(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
   switch (name) {
     case "orkestra_deploy": {
       const report = await deploymentPipeline.execute({
         dir: requireProjectDir(args.dir),
-        branch: args.branch,
+        branch:
+          optionalString(args.branch, "branch") === undefined
+            ? undefined
+            : requireGitBranchName(args.branch),
         // git.ts treats any value that is not exactly "reset" as a pull, so an
         // unrecognised strategy silently ran the wrong git operation.
         strategy: requireOptionalEnum(args.strategy, GIT_STRATEGIES, "strategy"),
-        dryRun: args.dryRun,
-        noMigrate: args.noMigrate,
-        noRestart: args.noRestart,
+        dryRun: optionalBoolean(args.dryRun, "dryRun"),
+        noMigrate: optionalBoolean(args.noMigrate, "noMigrate"),
+        noRestart: optionalBoolean(args.noRestart, "noRestart"),
       });
       return report;
     }
 
     case "orkestra_monitor": {
       const snapshot = await collectMonitoringSnapshot();
-      if (args.project) {
+      const projectFilter = optionalString(args.project, "project");
+      if (projectFilter) {
         snapshot.applications = snapshot.applications.filter((a) =>
-          a.project.toLowerCase().includes(args.project.toLowerCase())
+          a.project.toLowerCase().includes(projectFilter.toLowerCase()),
         );
       }
       return snapshot;
@@ -242,11 +285,12 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
 
     case "orkestra_status": {
       const projects = await listProjects();
-      if (args.project) {
+      const projectFilter = optionalString(args.project, "project");
+      if (projectFilter) {
         return projects.filter(
           (p) =>
-            p.name.toLowerCase() === args.project.toLowerCase() ||
-            p.path.toLowerCase().includes(args.project.toLowerCase())
+            p.name.toLowerCase() === projectFilter.toLowerCase() ||
+            p.path.toLowerCase().includes(projectFilter.toLowerCase()),
         );
       }
       return projects;
@@ -255,8 +299,9 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
     case "orkestra_services_status": {
       const osService = new OsServiceProvider();
       const allProjects = await listProjects();
-      const targetProjects = args.project
-        ? allProjects.filter((p) => p.name.toLowerCase() === args.project.toLowerCase())
+      const projectFilter = optionalString(args.project, "project");
+      const targetProjects = projectFilter
+        ? allProjects.filter((p) => p.name.toLowerCase() === projectFilter.toLowerCase())
         : allProjects;
 
       const projectStatuses = [];
@@ -297,7 +342,8 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
     case "orkestra_logs": {
       const projectDir = resolve(requireProjectDir(args.dir));
       const config = await loadConfig(projectDir);
-      const projectName = args.project || config?.name || basename(projectDir);
+      const projectName =
+        optionalString(args.project, "project") || config?.name || basename(projectDir);
       const entries = readLogs(projectDir, projectName, {
         limit: requireLimit(args.limit, 1000) ?? 50,
       });
@@ -306,10 +352,10 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
 
     case "orkestra_health_check": {
       const health = await performDeploymentHealthChecks({
-        apiUrl: args.apiUrl,
+        apiUrl: optionalString(args.apiUrl, "apiUrl"),
         reverbPort:
           args.reverbPort === undefined ? undefined : requirePort(args.reverbPort, "reverbPort"),
-        projectName: args.projectName,
+        projectName: optionalString(args.projectName, "projectName"),
         services: { octane: true, queue: true, reverb: true },
       });
       return health;
@@ -318,7 +364,8 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
     case "orkestra_rollback": {
       const projectDir = resolve(requireProjectDir(args.dir));
       const config = await loadConfig(projectDir);
-      const projectName = args.project || config?.name || basename(projectDir);
+      const projectName =
+        optionalString(args.project, "project") || config?.name || basename(projectDir);
 
       // Constrained to hex so a branch or tag cannot be passed off as a commit,
       // and so a leading "-" cannot be read by git as an option.
@@ -333,7 +380,10 @@ export async function handleMcpToolCall(name: string, args: Record<string, any>)
 
       await checkoutCommit(projectDir, targetCommit);
       const capabilities = await detectCapabilities(projectDir);
-      await installComposerDependencies({ composerBinary: capabilities.composerBinary, cwd: projectDir });
+      await installComposerDependencies({
+        composerBinary: capabilities.composerBinary,
+        cwd: projectDir,
+      });
       if (capabilities.isLaravel) {
         await optimizeLaravel({ phpBinary: capabilities.phpBinary, cwd: projectDir });
       }

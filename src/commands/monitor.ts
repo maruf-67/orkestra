@@ -19,8 +19,14 @@ export async function monitor(options: MonitorOptions) {
     heading("System Overview");
     table([
       ["CPU Usage", `${snapshot.system.cpuPercent}%`],
-      ["Memory (RAM)", `${(snapshot.system.memory.usedMb / 1024).toFixed(1)} / ${(snapshot.system.memory.totalMb / 1024).toFixed(1)} GB (${snapshot.system.memory.percent}%)`],
-      ["Disk Space", `${snapshot.system.disk.usedGb} / ${snapshot.system.disk.totalGb} GB (${snapshot.system.disk.percent}%)`],
+      [
+        "Memory (RAM)",
+        `${(snapshot.system.memory.usedMb / 1024).toFixed(1)} / ${(snapshot.system.memory.totalMb / 1024).toFixed(1)} GB (${snapshot.system.memory.percent}%)`,
+      ],
+      [
+        "Disk Space",
+        `${snapshot.system.disk.usedGb} / ${snapshot.system.disk.totalGb} GB (${snapshot.system.disk.percent}%)`,
+      ],
       ["Load Average", `${snapshot.system.loadAverage.join(", ")}`],
       ["System Uptime", snapshot.system.uptime],
     ]);
@@ -42,7 +48,7 @@ export async function monitor(options: MonitorOptions) {
     let targetApps = snapshot.applications;
     if (options.project) {
       targetApps = snapshot.applications.filter((a) =>
-        a.project.toLowerCase().includes(options.project!.toLowerCase())
+        a.project.toLowerCase().includes(options.project!.toLowerCase()),
       );
     }
 

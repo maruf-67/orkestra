@@ -60,19 +60,27 @@ describe("Caddy block matching", () => {
   const range = (config: string, domain: string) => caddy.findBlockRange(config, domain);
 
   it("matches a bare domain block", () => {
-    expect(range("api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com")).not.toBeNull();
+    expect(
+      range("api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com"),
+    ).not.toBeNull();
   });
 
   it("matches an http:// prefixed block", () => {
-    expect(range("http://api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com")).not.toBeNull();
+    expect(
+      range("http://api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com"),
+    ).not.toBeNull();
   });
 
   it("matches an https:// prefixed block", () => {
-    expect(range("https://api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com")).not.toBeNull();
+    expect(
+      range("https://api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com"),
+    ).not.toBeNull();
   });
 
   it("matches with leading whitespace", () => {
-    expect(range("   api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com")).not.toBeNull();
+    expect(
+      range("   api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n", "api.texelbd.com"),
+    ).not.toBeNull();
   });
 
   it("does not match a different domain", () => {
@@ -130,12 +138,12 @@ describe("Caddy block matching", () => {
 
   it("is not confused by a brace inside a quoted matcher", () => {
     const config = [
-      'api.texelbd.com {',
+      "api.texelbd.com {",
       '  @blocked expression {header}Match "*"',
-      '  reverse_proxy localhost:8022',
-      '}',
-      '',
-    ].join('\n');
+      "  reverse_proxy localhost:8022",
+      "}",
+      "",
+    ].join("\n");
     const r = range(config, "api.texelbd.com");
     expect(config.slice(r!.start, r!.end)).toContain("reverse_proxy localhost:8022");
     expect(config.slice(r!.start, r!.end).trimEnd().endsWith("}")).toBe(true);
@@ -182,7 +190,7 @@ describe("Caddy block generation", () => {
 describe("Caddy register idempotency", () => {
   it("updates the port in place without duplicating the block", async () => {
     const { caddyfile } = await withCaddyfile(
-      "api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n"
+      "api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n",
     );
 
     await caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true });
@@ -196,7 +204,7 @@ describe("Caddy register idempotency", () => {
 
   it("appends a new domain when absent", async () => {
     const { caddyfile } = await withCaddyfile(
-      "api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n"
+      "api.texelbd.com {\n  reverse_proxy localhost:8022\n}\n",
     );
 
     await caddy.register({ domain: "reverb.texelbd.com", port: 8822, ssl: true });
@@ -222,7 +230,7 @@ describe("Caddy register idempotency", () => {
         "  reverse_proxy localhost:3023",
         "}",
         "",
-      ].join("\n")
+      ].join("\n"),
     );
 
     await caddy.register({ domain: "api.texelbd.com", port: 9100, ssl: true });
@@ -288,7 +296,7 @@ describe("Caddy register idempotency", () => {
         "  reverse_proxy localhost:8022",
         "}",
         "",
-      ].join("\n")
+      ].join("\n"),
     );
 
     await caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true });
@@ -323,7 +331,7 @@ describe("Caddy register idempotency", () => {
         "  reverse_proxy localhost:8022",
         "}",
         "",
-      ].join("\n")
+      ].join("\n"),
     );
 
     await caddy.register({ domain: "api.texelbd.com", port: 9100, ssl: true });
@@ -349,7 +357,7 @@ describe("Caddy reload safety", () => {
     });
 
     await expect(
-      caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true })
+      caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true }),
     ).rejects.toThrow(/invalid/i);
 
     // Nothing was written: validation runs before the write.
@@ -373,14 +381,14 @@ describe("Caddy reload safety", () => {
     });
 
     await expect(
-      caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true })
+      caddy.register({ domain: "api.texelbd.com", port: 9000, ssl: true }),
     ).rejects.toThrow(/reload failed/i);
 
     expect(await written(caddyfile)).toBe(original);
   });
 
   it("does not leave a staged candidate file behind", async () => {
-    const { caddyfile, dir } = await withCaddyfile("");
+    const { dir } = await withCaddyfile("");
 
     await caddy.register({ domain: "api.texelbd.com", port: 8022, ssl: true });
 
@@ -402,7 +410,7 @@ describe("Caddy unregister", () => {
         "  reverse_proxy localhost:3022",
         "}",
         "",
-      ].join("\n")
+      ].join("\n"),
     );
 
     await caddy.unregister("api.texelbd.com");

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   requireEnum,
   requireOptionalEnum,
@@ -74,7 +74,9 @@ describe("requireOptionalEnum", () => {
   });
 
   it("still rejects a supplied bad value", () => {
-    expect(() => requireOptionalEnum("nope", GIT_STRATEGIES, "strategy")).toThrow(/Invalid strategy/);
+    expect(() => requireOptionalEnum("nope", GIT_STRATEGIES, "strategy")).toThrow(
+      /Invalid strategy/,
+    );
   });
 
   it("returns the narrowed value when valid", () => {

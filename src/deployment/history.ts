@@ -24,12 +24,18 @@ export async function saveDeploymentReport(report: DeploymentReport): Promise<st
   return filePath;
 }
 
-export async function getDeploymentHistory(projectName: string, limit = 10): Promise<DeploymentHistoryRecord[]> {
+export async function getDeploymentHistory(
+  projectName: string,
+  limit = 10,
+): Promise<DeploymentHistoryRecord[]> {
   const dir = getDeploymentsDir(projectName);
   if (!existsSync(dir)) return [];
 
   const files = await readdir(dir);
-  const jsonFiles = files.filter((f) => f.endsWith(".json")).sort().reverse();
+  const jsonFiles = files
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .reverse();
   const records: DeploymentHistoryRecord[] = [];
 
   for (const file of jsonFiles.slice(0, limit)) {
@@ -53,12 +59,17 @@ export async function getDeploymentHistory(projectName: string, limit = 10): Pro
   return records;
 }
 
-export async function getLastSuccessfulDeployment(projectName: string): Promise<DeploymentReport | null> {
+export async function getLastSuccessfulDeployment(
+  projectName: string,
+): Promise<DeploymentReport | null> {
   const dir = getDeploymentsDir(projectName);
   if (!existsSync(dir)) return null;
 
   const files = await readdir(dir);
-  const jsonFiles = files.filter((f) => f.endsWith(".json")).sort().reverse();
+  const jsonFiles = files
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .reverse();
 
   for (const file of jsonFiles) {
     try {

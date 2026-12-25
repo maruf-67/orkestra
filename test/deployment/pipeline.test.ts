@@ -92,8 +92,25 @@ const { deploymentPipeline } = await import("../../src/deployment/pipeline.js");
 let projectDir: string;
 
 const SERVICES = [
-  { type: "octane" as const, port: 8022, command: "php artisan octane:start", octaneServer: "roadrunner", maxRequests: 500 },
-  { type: "queue" as const, port: 8022, command: "php artisan queue:work", queueConnection: "redis", queues: "default", queueSleep: 3, queueTries: 3, queueTimeout: 90, queueMaxJobs: 500, queueMaxTime: 3600 },
+  {
+    type: "octane" as const,
+    port: 8022,
+    command: "php artisan octane:start",
+    octaneServer: "roadrunner",
+    maxRequests: 500,
+  },
+  {
+    type: "queue" as const,
+    port: 8022,
+    command: "php artisan queue:work",
+    queueConnection: "redis",
+    queues: "default",
+    queueSleep: 3,
+    queueTries: 3,
+    queueTimeout: 90,
+    queueMaxJobs: 500,
+    queueMaxTime: 3600,
+  },
   { type: "reverb" as const, port: 8822, command: "php artisan reverb:start" },
 ];
 
@@ -106,14 +123,25 @@ beforeEach(async () => {
   vi.clearAllMocks();
 
   projectDir = await mkdtemp(join(tmpdir(), "ork-pipe-"));
-  await writeFile(join(projectDir, "composer.json"), '{"require":{"laravel/framework":"^11.0"}}', "utf-8");
+  await writeFile(
+    join(projectDir, "composer.json"),
+    '{"require":{"laravel/framework":"^11.0"}}',
+    "utf-8",
+  );
 
   h.getCurrentGitInfo.mockResolvedValue({ commit: "aaaaaaa1111", branch: "main" });
-  h.syncGitBranch.mockResolvedValue({ currentCommit: "bbbbbbb2222", previousCommit: "aaaaaaa1111" });
+  h.syncGitBranch.mockResolvedValue({
+    currentCommit: "bbbbbbb2222",
+    previousCommit: "aaaaaaa1111",
+  });
   h.resolveBinaries.mockResolvedValue({
     php: "/mise/php/8.4/bin/php",
     composer: "/mise/composer/bin/composer",
-    node: "node", bun: "bun", pnpm: "pnpm", yarn: "yarn", npm: "npm",
+    node: "node",
+    bun: "bun",
+    pnpm: "pnpm",
+    yarn: "yarn",
+    npm: "npm",
     isMise: true,
   });
   h.loadConfig.mockResolvedValue({ name: "texel-api", port: 8022, reverbPort: 8822 });
@@ -124,9 +152,18 @@ beforeEach(async () => {
   h.providerResolve.mockResolvedValue({
     provider: h.provider,
     detection: {
-      framework: "laravel", version: "11", packageManager: "bun", runtime: "php",
-      buildCommand: "composer install", startCommand: "php artisan serve",
-      capabilities: { hasOctane: true, hasReverb: true, hasQueue: true, octaneServer: "roadrunner" },
+      framework: "laravel",
+      version: "11",
+      packageManager: "bun",
+      runtime: "php",
+      buildCommand: "composer install",
+      startCommand: "php artisan serve",
+      capabilities: {
+        hasOctane: true,
+        hasReverb: true,
+        hasQueue: true,
+        octaneServer: "roadrunner",
+      },
     },
   });
 
@@ -141,7 +178,9 @@ beforeEach(async () => {
   ]);
 
   h.installService.mockResolvedValue("orkestra-texel-api-octane.service");
-  h.getServiceName.mockImplementation((name: string, type: string) => `orkestra-${name}-${type}.service`);
+  h.getServiceName.mockImplementation(
+    (name: string, type: string) => `orkestra-${name}-${type}.service`,
+  );
   h.restartManyAndVerify.mockResolvedValue(["active", "active", "active"]);
   h.journal.mockResolvedValue("");
 
@@ -239,11 +278,16 @@ describe("happy path", () => {
 });
 
 describe("deploy lock", () => {
-  it("aborts when a lock already exists, without touching anything", async () => {
-    // A real stale lock file, not a stub: the lock is the one piece of pipeline
-    // state worth exercising for real.
+  it("aborts when a live lock already exists, without touching anything", async () => {
+    // A real lock record owned by a live process (use our own PID, which is
+    // certainly alive). The lock is the one piece of pipeline state worth
+    // exercising for real.
     await mkdir(join(projectDir, ".orkestra"), { recursive: true });
-    await writeFile(lockPath(), '{"pid":999,"startedAt":"2026-01-01T00:00:00Z"}', "utf-8");
+    await writeFile(
+      lockPath(),
+      JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+      "utf-8",
+    );
 
     const report = await run();
 
@@ -251,6 +295,33 @@ describe("deploy lock", () => {
     expect(report.error).toMatch(/locked/i);
     expect(h.syncGitBranch).not.toHaveBeenCalled();
     expect(h.provider.build).not.toHaveBeenCalled();
+  });
+
+  it("reclaims a lock whose process is no longer running", async () => {
+    await mkdir(join(projectDir, ".orkestra"), { recursive: true });
+    await writeFile(
+      lockPath(),
+      JSON.stringify({ pid: 999999, startedAt: new Date().toISOString() }),
+      "utf-8",
+    );
+
+    const report = await run();
+
+    expect(report.status).toBe("success");
+    expect(existsSync(lockPath())).toBe(false);
+  });
+
+  it("reclaims an expired lock even when its pid was reused", async () => {
+    await mkdir(join(projectDir, ".orkestra"), { recursive: true });
+    await writeFile(
+      lockPath(),
+      JSON.stringify({ pid: process.pid, startedAt: "2020-01-01T00:00:00.000Z" }),
+      "utf-8",
+    );
+
+    const report = await run();
+
+    expect(report.status).toBe("success");
   });
 
   it("leaves the pre-existing lock file intact", async () => {
@@ -331,7 +402,9 @@ describe("step failures abort the deploy", () => {
     // The Restart=always crash-loop: systemctl restart succeeds, the unit dies
     // immediately, and the deploy must not claim success.
     h.restartManyAndVerify.mockResolvedValue(["active", "failed", "active"]);
-    h.journal.mockResolvedValue("orkestra-texel-api-queue.service: Failed with result 'exit-code'.");
+    h.journal.mockResolvedValue(
+      "orkestra-texel-api-queue.service: Failed with result 'exit-code'.",
+    );
 
     const report = await run();
 
@@ -434,9 +507,14 @@ describe("port preservation across git reset", () => {
     // git reset --hard reverts .orkestra.yml to a repo default that may not match
     // what is actually bound on the host. Deployed state must win.
     h.getProject.mockResolvedValue({
-      name: "texel-api", domain: "api.texelbd.com", port: 8022,
-      reverbPort: 8822, framework: "laravel", proxy: "caddy",
-      path: projectDir, registeredAt: "2026-01-01T00:00:00Z",
+      name: "texel-api",
+      domain: "api.texelbd.com",
+      port: 8022,
+      reverbPort: 8822,
+      framework: "laravel",
+      proxy: "caddy",
+      path: projectDir,
+      registeredAt: "2026-01-01T00:00:00Z",
     });
     h.loadConfig.mockResolvedValue({ name: "texel-api", port: 3000, reverbPort: 3001 });
 
@@ -450,10 +528,15 @@ describe("port preservation across git reset", () => {
 
   it("keeps the deployed reverb port and domain", async () => {
     h.getProject.mockResolvedValue({
-      name: "texel-api", domain: "api.texelbd.com", port: 8022,
-      reverbPort: 8822, reverbDomain: "reverb.texelbd.com",
-      framework: "laravel", proxy: "caddy",
-      path: projectDir, registeredAt: "2026-01-01T00:00:00Z",
+      name: "texel-api",
+      domain: "api.texelbd.com",
+      port: 8022,
+      reverbPort: 8822,
+      reverbDomain: "reverb.texelbd.com",
+      framework: "laravel",
+      proxy: "caddy",
+      path: projectDir,
+      registeredAt: "2026-01-01T00:00:00Z",
     });
 
     await run();
@@ -465,9 +548,13 @@ describe("port preservation across git reset", () => {
 
   it("falls back to state when the config is missing entirely after reset", async () => {
     h.getProject.mockResolvedValue({
-      name: "texel-api", domain: "api.texelbd.com", port: 8022,
-      framework: "laravel", proxy: "caddy",
-      path: projectDir, registeredAt: "2026-01-01T00:00:00Z",
+      name: "texel-api",
+      domain: "api.texelbd.com",
+      port: 8022,
+      framework: "laravel",
+      proxy: "caddy",
+      path: projectDir,
+      registeredAt: "2026-01-01T00:00:00Z",
     });
     h.loadConfig.mockResolvedValue(null);
 

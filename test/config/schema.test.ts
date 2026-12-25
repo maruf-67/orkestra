@@ -26,14 +26,10 @@ describe("config schema", () => {
   });
 
   it("rejects invalid proxy", () => {
-    expect(() =>
-      validateConfig({ proxy: "invalid" })
-    ).toThrow();
+    expect(() => validateConfig({ proxy: "invalid" })).toThrow();
   });
 
   it("rejects invalid port", () => {
-    expect(() =>
-      validateConfig({ port: 80 })
-    ).toThrow();
+    expect(() => validateConfig({ port: 80 })).toThrow();
   });
 });

@@ -142,7 +142,7 @@ export async function installLocaltunnel(): Promise<InstallResult> {
 
 export async function ensureTool(
   toolName: string,
-  installFn: () => Promise<InstallResult>
+  installFn: () => Promise<InstallResult>,
 ): Promise<boolean> {
   if (await isCommandAvailable(toolName)) {
     return true;

@@ -11,6 +11,14 @@ import type {
 } from "../types.js";
 import { run } from "../../../utils/exec.js";
 import { resolvePorts } from "../../ports.js";
+import { detectNodePackageManager, installNodeDependencies } from "../../node-dependencies.js";
+
+interface PackageJson {
+  name?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  scripts?: Record<string, string>;
+}
 
 function parseSimpleEnv(content: string): Record<string, string> {
   const result: Record<string, string> = {};
@@ -32,7 +40,7 @@ function parseSimpleEnv(content: string): Record<string, string> {
 function sanitizeDatabaseUrl(urlStr: string): string {
   if (!urlStr) return urlStr;
   const match = urlStr.match(
-    /^([a-zA-Z0-9+.-]+):\/\/([^:]+):(.*)@([^@\/:?#]+)(?::([0-9]+))?(\/[^?#]*)?(?:\?(.*))?$/
+    /^([a-zA-Z0-9+.-]+):\/\/([^:]+):(.*)@([^@/:?#]+)(?::([0-9]+))?(\/[^?#]*)?(?:\?(.*))?$/,
   );
   if (!match) return urlStr;
   const [, protocol, user, pass, host, port, path, query] = match;
@@ -75,25 +83,13 @@ export class ExpressProvider implements ApplicationProvider {
   readonly name = "express";
   readonly framework = "express";
 
-  private detectPackageManager(dir: string, explicitPm?: string): "bun" | "pnpm" | "npm" | "yarn" {
-    if (explicitPm && explicitPm !== "auto") {
-      return explicitPm as "bun" | "pnpm" | "npm" | "yarn";
-    }
-    // Top Priority: Bun, then pnpm, then npm, then yarn
-    if (existsSync(join(dir, "bun.lock")) || existsSync(join(dir, "bun.lockb"))) return "bun";
-    if (existsSync(join(dir, "pnpm-lock.yaml"))) return "pnpm";
-    if (existsSync(join(dir, "package-lock.json"))) return "npm";
-    if (existsSync(join(dir, "yarn.lock"))) return "yarn";
-    return "bun";
-  }
-
   async detect(dir: string): Promise<ApplicationDetection | null> {
     const pkgPath = join(dir, "package.json");
     if (!existsSync(pkgPath)) return null;
 
-    let pkg: any = null;
+    let pkg: PackageJson;
     try {
-      pkg = JSON.parse(await readFile(pkgPath, "utf-8"));
+      pkg = JSON.parse(await readFile(pkgPath, "utf-8")) as PackageJson;
     } catch {
       return null;
     }
@@ -106,7 +102,7 @@ export class ExpressProvider implements ApplicationProvider {
     const isExpress = Boolean(allDeps["express"]) || Boolean(allDeps["fastify"]);
     if (!isExpress) return null;
 
-    const pm = this.detectPackageManager(dir);
+    const pm = detectNodePackageManager(dir);
     const hasBun = Boolean(allDeps["bun"]) || pm === "bun";
     const hasPrisma =
       existsSync(join(dir, "prisma", "schema.prisma")) ||
@@ -116,14 +112,14 @@ export class ExpressProvider implements ApplicationProvider {
     const buildCmd = pkg.scripts?.build
       ? `${pm} run build`
       : hasPrisma
-      ? `${pm === "bun" ? "bunx" : "npx"} prisma generate`
-      : undefined;
+        ? `${pm === "bun" ? "bunx" : "npx"} prisma generate`
+        : undefined;
 
     const startCmd = pkg.scripts?.start
       ? `${pm} run start`
       : hasBun
-      ? "bun src/server.ts"
-      : "node src/server.js";
+        ? "bun src/server.ts"
+        : "node src/server.js";
 
     return {
       name: pkg.name || "express-app",
@@ -142,46 +138,19 @@ export class ExpressProvider implements ApplicationProvider {
     };
   }
 
-  async installDependencies(context: DeploymentContext): Promise<{ durationMs: number; output: string }> {
-    const start = Date.now();
-    const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
-    let cmd = context.binaries[pm] || pm;
-    let args: string[] = [];
-
-    switch (pm) {
-      case "bun":
-        args = ["install", "--frozen-lockfile"];
-        break;
-      case "pnpm":
-        args = ["install", "--frozen-lockfile"];
-        break;
-      case "yarn":
-        args = ["install", "--immutable"];
-        break;
-      case "npm":
-        args = ["ci"];
-        break;
-    }
-
-    const res = await run(cmd, args, { cwd: context.projectDir });
-    if (res.exitCode !== 0) {
-      // Fallback to standard install if frozen lockfile fails
-      const fallback = await run(cmd, ["install"], { cwd: context.projectDir });
-      if (fallback.exitCode !== 0) {
-        throw new Error(`Failed to install dependencies with ${pm}:\n${fallback.stderr || fallback.stdout}`);
-      }
-      return { durationMs: Date.now() - start, output: fallback.stdout || fallback.stderr };
-    }
-
-    return { durationMs: Date.now() - start, output: res.stdout || res.stderr };
+  async installDependencies(
+    context: DeploymentContext,
+  ): Promise<{ durationMs: number; output: string }> {
+    const result = await installNodeDependencies(context);
+    return { durationMs: result.durationMs, output: result.output };
   }
 
   async prepare(context: DeploymentContext): Promise<{ output?: string }> {
     let output = "";
     const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
-    const runner = pm === "bun" ? (context.binaries.bun ? `${context.binaries.bun}x` : "bunx") : "npx";
+    const pm = detectNodePackageManager(context.projectDir, explicitPm);
+    const runner =
+      pm === "bun" ? (context.binaries.bun ? `${context.binaries.bun}x` : "bunx") : "npx";
 
     const schemaPath = join(context.projectDir, "prisma", "schema.prisma");
     const hasPrisma = existsSync(schemaPath);
@@ -201,11 +170,19 @@ export class ExpressProvider implements ApplicationProvider {
       }
 
       // 1. Prisma Generate
-      const genRes = await run(runner, ["prisma", "generate"], { cwd: context.projectDir, env: envOverrides });
+      const genRes = await run(runner, ["prisma", "generate"], {
+        cwd: context.projectDir,
+        env: envOverrides,
+      });
       if (genRes.exitCode !== 0) {
-        const fallbackGen = await run("npx", ["prisma", "generate"], { cwd: context.projectDir, env: envOverrides });
+        const fallbackGen = await run("npx", ["prisma", "generate"], {
+          cwd: context.projectDir,
+          env: envOverrides,
+        });
         if (fallbackGen.exitCode !== 0) {
-          throw new Error(`Prisma generate failed:\n${fallbackGen.stderr || fallbackGen.stdout || genRes.stderr}`);
+          throw new Error(
+            `Prisma generate failed:\n${fallbackGen.stderr || fallbackGen.stdout || genRes.stderr}`,
+          );
         }
         output += (fallbackGen.stdout || "") + "\n";
       } else {
@@ -214,19 +191,26 @@ export class ExpressProvider implements ApplicationProvider {
 
       // 2. Prisma Migrate or DB Push
       const shouldMigrate =
-        context.config?.deployment?.database?.migrate !== false &&
-        !context.options.noMigrate;
+        context.config?.deployment?.database?.migrate !== false && !context.options.noMigrate;
 
       if (shouldMigrate) {
         const migrationsDir = join(context.projectDir, "prisma", "migrations");
         const hasMigrations = existsSync(migrationsDir);
 
         if (hasMigrations) {
-          const migRes = await run(runner, ["prisma", "migrate", "deploy"], { cwd: context.projectDir, env: envOverrides });
+          const migRes = await run(runner, ["prisma", "migrate", "deploy"], {
+            cwd: context.projectDir,
+            env: envOverrides,
+          });
           if (migRes.exitCode !== 0) {
-            const fallbackMig = await run("npx", ["prisma", "migrate", "deploy"], { cwd: context.projectDir, env: envOverrides });
+            const fallbackMig = await run("npx", ["prisma", "migrate", "deploy"], {
+              cwd: context.projectDir,
+              env: envOverrides,
+            });
             if (fallbackMig.exitCode !== 0) {
-              throw new Error(`Prisma migrate deploy failed:\n${fallbackMig.stderr || fallbackMig.stdout || migRes.stderr}`);
+              throw new Error(
+                `Prisma migrate deploy failed:\n${fallbackMig.stderr || fallbackMig.stdout || migRes.stderr}`,
+              );
             }
             output += (fallbackMig.stdout || "") + "\n";
           } else {
@@ -234,11 +218,19 @@ export class ExpressProvider implements ApplicationProvider {
           }
         } else {
           // If no migrations folder exists, push schema definitions to database
-          const pushRes = await run(runner, ["prisma", "db", "push", "--skip-generate"], { cwd: context.projectDir, env: envOverrides });
+          const pushRes = await run(runner, ["prisma", "db", "push", "--skip-generate"], {
+            cwd: context.projectDir,
+            env: envOverrides,
+          });
           if (pushRes.exitCode !== 0) {
-            const fallbackPush = await run("npx", ["prisma", "db", "push", "--skip-generate"], { cwd: context.projectDir, env: envOverrides });
+            const fallbackPush = await run("npx", ["prisma", "db", "push", "--skip-generate"], {
+              cwd: context.projectDir,
+              env: envOverrides,
+            });
             if (fallbackPush.exitCode !== 0) {
-              throw new Error(`Prisma db push failed:\n${fallbackPush.stderr || fallbackPush.stdout || pushRes.stderr}`);
+              throw new Error(
+                `Prisma db push failed:\n${fallbackPush.stderr || fallbackPush.stdout || pushRes.stderr}`,
+              );
             }
             output += (fallbackPush.stdout || "") + "\n";
           } else {
@@ -249,7 +241,10 @@ export class ExpressProvider implements ApplicationProvider {
 
       // 3. Optional Database Seed
       if (context.config?.deployment?.database?.seed) {
-        await run(runner, ["prisma", "db", "seed"], { cwd: context.projectDir, env: envOverrides }).catch(() => {});
+        await run(runner, ["prisma", "db", "seed"], {
+          cwd: context.projectDir,
+          env: envOverrides,
+        }).catch(() => {});
       }
     }
 
@@ -259,7 +254,7 @@ export class ExpressProvider implements ApplicationProvider {
   async build(context: DeploymentContext): Promise<{ durationMs: number; output: string }> {
     const start = Date.now();
     const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
+    const pm = detectNodePackageManager(context.projectDir, explicitPm);
     const cmd = context.binaries[pm] || pm;
 
     const pkgPath = join(context.projectDir, "package.json");
@@ -288,7 +283,7 @@ export class ExpressProvider implements ApplicationProvider {
 
   async services(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<ServiceDefinition[]> {
     const { apiPort: port } = resolvePorts(context.config, {
       projectName: context.projectName,
@@ -296,8 +291,8 @@ export class ExpressProvider implements ApplicationProvider {
     });
 
     const explicitPm = context.config?.deployment?.packageManager || context.config?.packageManager;
-    const pm = this.detectPackageManager(context.projectDir, explicitPm);
-    let execStart = "";
+    const pm = detectNodePackageManager(context.projectDir, explicitPm);
+    let execStart: string;
 
     if (context.config?.startCommand) {
       execStart = context.config.startCommand;
@@ -326,7 +321,7 @@ export class ExpressProvider implements ApplicationProvider {
 
   async proxy(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<ProxyDefinition[]> {
     const { apiDomain: domain, apiPort: port } = resolvePorts(context.config, {
       projectName: context.projectName,
@@ -344,7 +339,7 @@ export class ExpressProvider implements ApplicationProvider {
 
   async healthChecks(
     context: DeploymentContext,
-    _detection: ApplicationDetection
+    _detection: ApplicationDetection,
   ): Promise<HealthCheckDefinition[]> {
     const domain =
       (typeof context.config?.proxy === "object" ? context.config.proxy.api?.domain : undefined) ||

@@ -89,7 +89,6 @@ describe("candidate staging uses the same privileged write as the real config", 
   it("stages the candidate with sudoWriteFile, never a bare writeFile", async () => {
     // The root cause. `/etc/caddy` is root-owned; a plain write cannot create
     // anything there.
-    const staged = `${caddyfile}.orkestra-candidate`;
     const calls: string[] = [];
     vi.mocked(exec.sudoWriteFile).mockImplementation(async (filePath: string) => {
       calls.push(filePath);
@@ -122,7 +121,11 @@ describe("candidate staging uses the same privileged write as the real config", 
   it("leaves no candidate file behind when validation fails", async () => {
     vi.mocked(exec.run).mockImplementation(async (_c: string, args: string[] = []) => {
       if (args[0] === "validate") {
-        return { stdout: "", stderr: "Error: parsing caddyfile tokens: unexpected token", exitCode: 1 };
+        return {
+          stdout: "",
+          stderr: "Error: parsing caddyfile tokens: unexpected token",
+          exitCode: 1,
+        };
       }
       return { stdout: "active", stderr: "", exitCode: 0 };
     });
@@ -159,17 +162,15 @@ describe.runIf(canTestPermissions)("an unwritable config directory", () => {
   });
 
   it("does not blame the config for a permission problem", async () => {
-    await expect(
-      caddy.register({ domain: "pet.dev.com", port: 8008, ssl: false }),
-    ).rejects.toThrow(/not been checked/);
+    await expect(caddy.register({ domain: "pet.dev.com", port: 8008, ssl: false })).rejects.toThrow(
+      /not been checked/,
+    );
   });
 
   it("does not modify the live config", async () => {
     const before = await readFile(caddyfile, "utf-8");
 
-    await caddy
-      .register({ domain: "pet.dev.com", port: 8008, ssl: false })
-      .catch(() => {});
+    await caddy.register({ domain: "pet.dev.com", port: 8008, ssl: false }).catch(() => {});
 
     expect(await readFile(caddyfile, "utf-8")).toBe(before);
   });
@@ -250,7 +251,11 @@ describe("a writable directory still works", () => {
   });
 
   it("preserves an unrelated block", async () => {
-    await writeFile(caddyfile, "existing.example.com {\n  reverse_proxy localhost:9999\n}\n", "utf-8");
+    await writeFile(
+      caddyfile,
+      "existing.example.com {\n  reverse_proxy localhost:9999\n}\n",
+      "utf-8",
+    );
 
     await caddy.register({ domain: "pet.dev.com", port: 8008, ssl: false });
 

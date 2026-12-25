@@ -5,7 +5,7 @@ import type { ServiceProcessMetrics } from "./types.js";
 export async function collectServiceMetrics(
   name: string,
   serviceName: string,
-  type: string
+  type: string,
 ): Promise<ServiceProcessMetrics> {
   if (!isLinux()) {
     return {
@@ -52,9 +52,10 @@ export async function collectServiceMetrics(
     else if (activeState === "failed") status = "failed";
     else if (activeState === "inactive") status = "stopped";
 
-    const memoryMb = !isNaN(rawMemory) && rawMemory > 0 && rawMemory < 18446744073709551615
-      ? Math.round(rawMemory / (1024 * 1024))
-      : undefined;
+    const memoryMb =
+      !isNaN(rawMemory) && rawMemory > 0 && rawMemory <= Number.MAX_SAFE_INTEGER
+        ? Math.round(rawMemory / (1024 * 1024))
+        : undefined;
 
     const crashLoopDetected = status === "failed" || (restarts >= 5 && status !== "running");
 

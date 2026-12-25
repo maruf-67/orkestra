@@ -5,90 +5,39 @@ Technical overview of Orkestra's architecture and design decisions.
 ## System Overview
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        CLI Layer                            │
-│  src/cli.ts → Commander.js parses commands                  │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     Commands Layer                          │
-│  src/commands/                                              │
-│  ├── init.ts      # Project initialization                 │
-│  ├── up.ts        # Start dev server                       │
-│  ├── down.ts      # Stop dev server                        │
-│  ├── status.ts    # Show project status                    │
-│  ├── logs.ts      # View server logs                       │
-│  ├── shell.ts     # Open shell with env vars               │
-│  ├── remove.ts    # Remove project                         │
-│  ├── doctor.ts    # Check system capabilities              │
-│  ├── check.ts     # Validate config and check for issues   │
-│  ├── list.ts      # List all projects                      │
-│  ├── open.ts      # Open in browser                        │
-│  ├── db.ts        # Database management                    │
-│  ├── env.ts       # Environment variable management        │
-│  ├── docker.ts    # Docker Compose management              │
-│  └── completions.ts # Shell completions                    │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Detection Layer                          │
-│  src/detection/                                             │
-│  ├── framework.ts     # Framework detection                │
-│  ├── proxy.ts         # Proxy detection                    │
-│  ├── runtime.ts       # Runtime manager detection          │
-│  └── package-manager.ts # Package manager detection        │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Providers Layer                          │
-│  src/providers/                                             │
-│  ├── proxy/                                         │
-│  │   ├── caddy.ts     # Caddy proxy                       │
-│  │   ├── nginx.ts     # Nginx proxy                       │
-│  │   ├── apache.ts    # Apache proxy                      │
-│  │   └── traefik.ts   # Traefik proxy                     │
-│  ├── hosts/                                         │
-│  │   └── hosts.ts     # Hosts file management             │
-│  ├── runtime/                                       │
-│  │   ├── mise.ts      # mise runtime                      │
-│  │   ├── nvm.ts       # nvm runtime                       │
-│  │   ├── fnm.ts       # fnm runtime                       │
-│  │   ├── asdf.ts      # asdf runtime                      │
-│  │   ├── volta.ts     # volta runtime                     │
-│  │   └── system.ts    # System runtime                    │
-│  └── types.ts         # Provider interfaces               │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Utilities Layer                          │
-│  src/utils/                                                 │
-│  ├── exec.ts          # Command execution                  │
-│  ├── logger.ts        # Logging and spinners               │
-│  ├── logger-file.ts   # Log file capture                   │
-│  ├── registration.ts  # Shared registration logic          │
-│  ├── installer.ts     # Smart tool installer               │
-│  ├── host-config.ts   # AllowedHosts management            │
-│  └── health.ts        # Health monitoring                  │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     State Layer                             │
-│  src/state/                                                 │
-│  ├── store.ts         # State persistence                  │
-│  └── ports.ts         # Port allocation                    │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    Platform Layer                           │
-│  src/platform/                                              │
-│  └── index.ts         # Platform detection and config      │
-└─────────────────────────────────────────────────────────────┘
+src/
+├── cli.ts                  # Commander entry point
+├── commands/               # CLI commands (init, up, start, deploy, redeploy, rollback,
+│                           # services, monitor, inspect, audit, share, check, mcp, ...)
+├── config/
+│   ├── schema.ts           # Zod validation for .orkestra.yml
+│   ├── loader.ts           # Config loading (strict fail-closed mode for deploys)
+│   └── enums.ts            # Shared controlled vocabularies and input validators
+├── deployment/
+│   ├── pipeline.ts         # Deploy orchestration and step reporting
+│   ├── lock.ts             # Atomic project deploy/redeploy lock with stale recovery
+│   ├── git.ts              # Branch validation, sync, deployment-local exemptions
+│   ├── node-dependencies.ts# Production-only Bun/pnpm/npm/yarn install plans
+│   ├── composer.ts         # Production-only Composer install (--no-dev)
+│   ├── providers/          # Laravel, Next.js, Nuxt, Express application providers
+│   ├── ports.ts            # Port/domain freezing against deployed state
+│   ├── health.ts           # HTTP / Reverb post-deploy health checks
+│   └── history.ts          # Deployment reports used by rollback and audit
+├── detection/              # Framework, proxy, runtime, package-manager, database detection
+├── providers/
+│   ├── proxy/              # Caddy, Nginx, Apache, Traefik
+│   ├── runtime/            # mise, nvm, fnm, asdf, volta, system
+│   ├── hosts/              # Hosts file management
+│   ├── service/            # OS service status (Caddy, Redis, databases)
+│   └── share/              # Localtunnel share provider
+├── services/               # Systemd unit management and mise binary resolution
+├── remote/                 # SSH remote deployment executor with shell quoting
+├── security/               # Secret/PII, injection, CVE scanners and audit trail
+├── monitoring/             # System, systemd, and app metrics collection
+├── mcp/                    # Model Context Protocol server and tool handlers
+├── state/                  # Atomic state store and port allocation
+├── platform/               # Platform paths, shell, and privilege handling
+└── utils/                  # exec, logger, installer, health monitor, helpers
 ```
 
 ## Core Concepts
@@ -109,6 +58,7 @@ interface ProxyProvider {
 ```
 
 Providers are discovered and selected based on:
+
 1. Availability (is it installed?)
 2. Priority (higher = preferred)
 3. User preference (config override)
@@ -116,6 +66,7 @@ Providers are discovered and selected based on:
 ### Detection Order
 
 Framework detection checks in this order:
+
 1. Specific frameworks (Next.js, Nuxt, Laravel, etc.)
 2. Generic fallbacks (Node.js, Python, Go)
 
@@ -147,6 +98,7 @@ Project state is stored in `~/.orkestra/state.json`:
 **Decision:** Use TypeScript interfaces for each provider type.
 
 **Rationale:**
+
 - Allows swapping implementations without changing core
 - Enables community extensions
 - Clear contract for what each provider must implement
@@ -156,6 +108,7 @@ Project state is stored in `~/.orkestra/state.json`:
 **Decision:** One `npm i -g orkestra` install.
 
 **Rationale:**
+
 - Simple installation
 - Single binary entry point
 - Internal modular structure
@@ -165,6 +118,7 @@ Project state is stored in `~/.orkestra/state.json`:
 **Decision:** Store state in user's home directory.
 
 **Rationale:**
+
 - Cross-platform compatible
 - User-specific (no sudo needed for state)
 - Survives project deletion
@@ -174,6 +128,7 @@ Project state is stored in `~/.orkestra/state.json`:
 **Decision:** Use mkcert for local development certificates.
 
 **Rationale:**
+
 - Generates certificates trusted by system CA
 - No browser warnings
 - Works across all platforms
@@ -183,6 +138,7 @@ Project state is stored in `~/.orkestra/state.json`:
 ### Graceful Degradation
 
 When tools are missing:
+
 1. Detect missing tool
 2. Warn user
 3. Offer to install (with permission)
@@ -191,6 +147,7 @@ When tools are missing:
 ### Health Monitoring
 
 When server crashes:
+
 1. Detect process exit
 2. Log the crash
 3. Attempt restart (max 3 attempts)
@@ -203,26 +160,26 @@ When server crashes:
 
 ```
 test/
-├── config/
-│   └── schema.test.ts
-├── detection/
-│   └── framework.test.ts
-├── state/
-│   └── store.test.ts
-└── utils/
-    ├── registration.test.ts
-    └── logger-file.test.ts
+├── commands/       # start/up/down/redeploy/init e2e command tests
+├── config/         # schema, enums, loader
+├── deployment/     # pipeline, git, ports, providers, production installs, locks
+├── detection/      # framework detection
+├── providers/      # caddy, hosts
+├── security/       # scanners and shell-injection guards
+├── services/       # systemd unit rendering/verification, mise resolver
+├── state/          # state store
+└── utils/          # logger, registration, ...
 ```
 
 ### Running Tests
 
 ```bash
 # Run all tests
-pnpm test
+bun run test
 
 # Run in watch mode
-pnpm test:watch
+bun run test:watch
 
 # Run specific test
-pnpm test -- --grep "framework detection"
+bun run test -- test/detection/framework.test.ts
 ```

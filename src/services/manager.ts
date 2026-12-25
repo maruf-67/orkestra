@@ -12,7 +12,7 @@ export interface ProjectServicesStatus {
 export class ServicesManager {
   async restartProjectServices(
     projectName: string,
-    services: { octane?: boolean; web?: boolean; queue?: boolean; reverb?: boolean }
+    services: { octane?: boolean; web?: boolean; queue?: boolean; reverb?: boolean },
   ): Promise<void> {
     if (services.octane) {
       const name = systemd.getServiceNameFor(projectName, "octane");
@@ -31,9 +31,7 @@ export class ServicesManager {
     }
   }
 
-  async getProjectServicesStatus(
-    projectName: string
-  ): Promise<ProjectServicesStatus> {
+  async getProjectServicesStatus(projectName: string): Promise<ProjectServicesStatus> {
     const result: ProjectServicesStatus = { projectName };
 
     const octaneName = systemd.getServiceNameFor(projectName, "octane");

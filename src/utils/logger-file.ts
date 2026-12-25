@@ -59,7 +59,7 @@ function parseLogLine(line: string): LogEntry | null {
 export async function writeLog(
   projectDir: string,
   projectName: string,
-  entry: LogEntry
+  entry: LogEntry,
 ): Promise<void> {
   await ensureLogDir(projectDir);
   const logPath = getLogFilePath(projectDir, projectName);
@@ -89,7 +89,7 @@ export async function readLogs(
     since?: Date;
     stream?: "stdout" | "stderr";
     limit?: number;
-  }
+  },
 ): Promise<LogEntry[]> {
   const logPath = getLogFilePath(projectDir, projectName);
 
@@ -135,7 +135,7 @@ export async function streamLogs(
   options?: {
     since?: Date;
     stream?: "stdout" | "stderr";
-  }
+  },
 ): Promise<void> {
   const logPath = getLogFilePath(projectDir, projectName);
 
@@ -215,5 +215,5 @@ export async function listLogFiles(projectDir: string): Promise<string[]> {
     return [];
   }
   const files = await readdir(logsDir);
-  return files.filter(f => f.endsWith(".log"));
+  return files.filter((f) => f.endsWith(".log"));
 }

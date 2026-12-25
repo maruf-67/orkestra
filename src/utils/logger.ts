@@ -27,7 +27,12 @@ export const log = {
 export function spinner(text: string) {
   if (!isInteractive) {
     return {
-      start: () => ({ text, succeed: (t?: string) => log.success(t || text), fail: (t?: string) => log.error(t || text), stop: () => {} }),
+      start: () => ({
+        text,
+        succeed: (t?: string) => log.success(t || text),
+        fail: (t?: string) => log.error(t || text),
+        stop: () => {},
+      }),
       succeed: (t?: string) => log.success(t || text),
       fail: (t?: string) => log.error(t || text),
       stop: () => {},
@@ -45,14 +50,14 @@ export function heading(msg: string) {
 
 export function table(rows: (string | string[])[]) {
   if (rows.length === 0) return;
-  
+
   // Check if first row is header (array)
   const firstRow = rows[0];
   if (Array.isArray(firstRow)) {
     // Multi-column table
     const numCols = firstRow.length;
     const colWidths: number[] = new Array(numCols).fill(0);
-    
+
     // Calculate column widths
     for (const row of rows) {
       if (Array.isArray(row)) {
@@ -61,7 +66,7 @@ export function table(rows: (string | string[])[]) {
         }
       }
     }
-    
+
     // Print rows
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];

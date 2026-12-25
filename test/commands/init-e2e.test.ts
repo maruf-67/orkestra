@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -149,8 +149,12 @@ describe("orkestra init end to end", () => {
 
     await init({ dir: projectDir, domain: "pet.test", port: 8008, proxy: "caddy", yes: true });
 
-    const staged = h.sudoWriteFile.mock.calls.filter((c) => String(c[0]).includes("orkestra-candidate"));
-    const cleaned = h.sudoRemoveFile.mock.calls.filter((c) => String(c[0]).includes("orkestra-candidate"));
+    const staged = h.sudoWriteFile.mock.calls.filter((c) =>
+      String(c[0]).includes("orkestra-candidate"),
+    );
+    const cleaned = h.sudoRemoveFile.mock.calls.filter((c) =>
+      String(c[0]).includes("orkestra-candidate"),
+    );
     expect(staged.length).toBeGreaterThan(0);
     expect(cleaned.length).toBe(staged.length);
   });

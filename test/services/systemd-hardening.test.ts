@@ -20,7 +20,14 @@ function render(type: keyof typeof DEFAULT_TEMPLATES, vars: Record<string, strin
 
 describe("unit rendering", () => {
   it("uses the supplied reverb port", () => {
-    const unit = render("reverb", { PROJECT_NAME: "texel-api", PROJECT_PATH: "/srv/apps/texel-api", USER: "www-data", GROUP: "www-data", PHP_BIN: "/usr/bin/php", REVERB_PORT: 8822 });
+    const unit = render("reverb", {
+      PROJECT_NAME: "texel-api",
+      PROJECT_PATH: "/srv/apps/texel-api",
+      USER: "www-data",
+      GROUP: "www-data",
+      PHP_BIN: "/usr/bin/php",
+      REVERB_PORT: 8822,
+    });
     expect(unit).toContain("--port=8822");
     expect(unit).not.toContain("--port=8080");
   });
@@ -216,5 +223,36 @@ describe("restart verification", () => {
     const state = await mgr.restartAndVerify("orkestra-p-web.service", 1500);
     expect(polls).toBeGreaterThan(1);
     expect(state).not.toBe("active");
+  });
+
+  it.each([
+    ["daemonReload", () => mgr.daemonReload()],
+    ["enable", () => mgr.enable("orkestra-p-web.service")],
+    ["start", () => mgr.start("orkestra-p-web.service")],
+    ["restart", () => mgr.restart("orkestra-p-web.service")],
+    ["stop", () => mgr.stop("orkestra-p-web.service")],
+  ])("throws when systemctl %s fails", async (_name, action) => {
+    vi.mocked(exec.run).mockResolvedValue({
+      stdout: "",
+      stderr: "Unit not found",
+      exitCode: 5,
+    });
+
+    await expect(action()).rejects.toThrow(/Unit not found/);
+  });
+
+  it("falls back to restart when reload-or-restart fails", async () => {
+    const calls: string[][] = [];
+    vi.mocked(exec.run).mockImplementation(async (cmd: string, args: string[] = []) => {
+      calls.push([cmd, ...args]);
+      if (args[0] === "reload-or-restart") {
+        return { stdout: "", stderr: "reload unsupported", exitCode: 1 };
+      }
+      return { stdout: "", stderr: "", exitCode: 0 };
+    });
+
+    await mgr.reload("orkestra-p-web.service");
+
+    expect(calls).toContainEqual(["systemctl", "restart", "orkestra-p-web.service"]);
   });
 });

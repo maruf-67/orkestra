@@ -28,13 +28,15 @@ ExecStart={{PHP_BIN}} artisan octane:start --server={{OCTANE_SERVER}} --port={{O
     });
 
     expect(rendered).toContain("Description=Orkestra Laravel Octane (my-app)");
-    expect(rendered).toContain("ExecStart=/usr/bin/php artisan octane:start --server=roadrunner --port=8005");
+    expect(rendered).toContain(
+      "ExecStart=/usr/bin/php artisan octane:start --server=roadrunner --port=8005",
+    );
   });
 
   it("cleans project names into valid systemd service names", () => {
     const manager = new SystemdManager();
     expect(manager.getServiceNameFor("My Application.API", "queue")).toBe(
-      "orkestra-my-application-api-queue.service"
+      "orkestra-my-application-api-queue.service",
     );
   });
 });

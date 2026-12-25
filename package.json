@@ -17,10 +17,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
-    "lint": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepublishOnly": "bun run build",
-    "check": "bun run typecheck && bun run test && bun run test:coverage && bun run build"
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run test:coverage && bun run build"
   },
   "engines": {
     "node": ">=22",
@@ -39,24 +41,28 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "commander": "^13.1.0",
-    "execa": "^9.6.1",
+    "commander": "^15.1.0",
+    "execa": "^10.2.1",
     "get-port": "^7.2.0",
-    "ora": "^8.2.0",
+    "ora": "^10.0.0",
     "picocolors": "^1.1.1",
     "prompts": "^2.4.2",
     "qrcode": "^1.5.4",
-    "yaml": "^2.9.0",
-    "zod": "^4.6.6"
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.1",
     "@types/prompts": "^2.4.9",
     "@types/qrcode": "^1.5.6",
-    "@vitest/coverage-v8": "^5.0.3",
-    "tsup": "^8.5.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "tsup": "^9.0.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.0.3"
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   },
   "trustedDependencies": [
     "esbuild"

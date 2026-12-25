@@ -35,7 +35,7 @@ afterEach(async () => {
 
 const write = (body: string) => writeFile(join(dir, ".orkestra.yml"), body, "utf-8");
 
-const warnings = () => warn.mock.calls.map((c) => String(c[0])).join("\n");
+const warnings = () => warn.mock.calls.map((c: unknown[]) => String(c[0])).join("\n");
 
 describe("absent config", () => {
   it("returns null and says nothing when there is no file", async () => {
@@ -100,7 +100,9 @@ describe("invalid config is reported, not swallowed", () => {
   it("rejects an out-of-range SSH port", async () => {
     // Regression: remote.port had no bounds at all, so 99999 was accepted and
     // only failed later at the SSH layer.
-    await write('name: a\ndeployment:\n  remote:\n    host: example.com\n    path: /srv/a\n    port: 99999\n');
+    await write(
+      "name: a\ndeployment:\n  remote:\n    host: example.com\n    path: /srv/a\n    port: 99999\n",
+    );
 
     expect(await loadConfig(dir)).toBeNull();
     expect(warn).toHaveBeenCalled();
@@ -109,7 +111,9 @@ describe("invalid config is reported, not swallowed", () => {
   it("still accepts port 22 for SSH, which is privileged but legitimate", async () => {
     // We connect *to* this port, so the privileged range is valid here even
     // though it is rejected for application ports we have to bind.
-    await write('name: a\ndeployment:\n  remote:\n    host: example.com\n    path: /srv/a\n    port: 22\n');
+    await write(
+      "name: a\ndeployment:\n  remote:\n    host: example.com\n    path: /srv/a\n    port: 22\n",
+    );
 
     const cfg: any = await loadConfig(dir);
 

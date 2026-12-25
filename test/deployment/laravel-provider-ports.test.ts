@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { LaravelProvider } from "../../src/deployment/providers/laravel/provider.js";
-import type { DeploymentContext, ApplicationDetection } from "../../src/deployment/providers/types.js";
+import type {
+  DeploymentContext,
+  ApplicationDetection,
+} from "../../src/deployment/providers/types.js";
 import type { OrkestraConfig } from "../../src/config/schema.js";
 
 /**
@@ -45,7 +48,7 @@ describe("Laravel provider service port resolution", () => {
   it("emits the configured reverb port on the reverb service definition", async () => {
     const services = await provider.services(
       ctx({ reverbPort: 8822, reverbDomain: "reverb.texelbd.com", port: 8022 }),
-      detection
+      detection,
     );
 
     const reverb = services.find((s) => s.type === "reverb");
@@ -58,9 +61,12 @@ describe("Laravel provider service port resolution", () => {
     const services = await provider.services(
       ctx({
         port: 8022,
-        proxy: { api: { domain: "api.texelbd.com", port: 8022 }, realtime: { domain: "reverb.texelbd.com", port: 8822 } },
+        proxy: {
+          api: { domain: "api.texelbd.com", port: 8022 },
+          realtime: { domain: "reverb.texelbd.com", port: 8822 },
+        },
       }),
-      detection
+      detection,
     );
 
     expect(services.find((s) => s.type === "reverb")!.port).toBe(8822);
@@ -69,7 +75,7 @@ describe("Laravel provider service port resolution", () => {
   it("prefers services.reverb.port over top-level reverbPort", async () => {
     const services = await provider.services(
       ctx({ port: 8022, reverbPort: 1111, services: { reverb: { port: 8822 } } }),
-      detection
+      detection,
     );
 
     expect(services.find((s) => s.type === "reverb")!.port).toBe(8822);
@@ -85,10 +91,13 @@ describe("Laravel provider service port resolution", () => {
   });
 
   it("keeps distinct ports across multiple projects", async () => {
-    const picl = await provider.services(ctx({ port: 8007, reverbPort: 8087 }, "picl-api"), detection);
+    const picl = await provider.services(
+      ctx({ port: 8007, reverbPort: 8087 }, "picl-api"),
+      detection,
+    );
     const digitalLibrary = await provider.services(
       ctx({ port: 8005, reverbPort: 8805 }, "digital-library-api"),
-      detection
+      detection,
     );
 
     expect(picl.find((s) => s.type === "reverb")!.port).toBe(8087);
@@ -100,7 +109,7 @@ describe("Laravel provider systemd tunables", () => {
   it("forwards the octane server and max-requests onto the service definition", async () => {
     const services = await provider.services(
       ctx({ port: 8022, services: { octane: { server: "swoole", maxRequests: 1500 } } }),
-      detection
+      detection,
     );
 
     const octane = services.find((s) => s.type === "octane")!;
@@ -113,10 +122,18 @@ describe("Laravel provider systemd tunables", () => {
       ctx({
         port: 8022,
         services: {
-          queue: { connection: "redis", queues: "high,default", sleep: 5, tries: 2, timeout: 120, maxJobs: 250, maxTime: 1800 },
+          queue: {
+            connection: "redis",
+            queues: "high,default",
+            sleep: 5,
+            tries: 2,
+            timeout: 120,
+            maxJobs: 250,
+            maxTime: 1800,
+          },
         },
       }),
-      detection
+      detection,
     );
 
     const queue = services.find((s) => s.type === "queue")!;
@@ -161,7 +178,7 @@ describe("Laravel provider proxy + health consistency", () => {
   it("omits the reverb service entirely when reverb is disabled", async () => {
     const services = await provider.services(
       ctx({ port: 8022, services: { reverb: { enabled: false } } }),
-      detection
+      detection,
     );
     expect(services.find((s) => s.type === "reverb")).toBeUndefined();
   });
@@ -169,7 +186,7 @@ describe("Laravel provider proxy + health consistency", () => {
   it("falls back to the laravel web service when octane is disabled", async () => {
     const services = await provider.services(
       ctx({ port: 8022, services: { octane: { enabled: false } } }),
-      detection
+      detection,
     );
 
     const web = services.find((s) => s.type === "web");

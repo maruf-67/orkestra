@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm, writeFile, readFile, mkdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { syncLaravelProject } from "../../src/utils/laravel.js";
@@ -19,7 +19,7 @@ describe("Laravel project synchronizer", () => {
     const initialComposer = {
       scripts: {
         dev: [
-          'Composer\\Config::disableProcessTimeout',
+          "Composer\\Config::disableProcessTimeout",
           'npx concurrently "php artisan octane:start --host=0.0.0.0 --port=8000" "php artisan reverb:start --host=0.0.0.0 --port=8080" "pnpm run dev"',
         ],
         "dev:serve": "php artisan octane:start --host=0.0.0.0 --port=8000",
@@ -28,10 +28,7 @@ describe("Laravel project synchronizer", () => {
       },
     };
 
-    await writeFile(
-      join(testDir, "composer.json"),
-      JSON.stringify(initialComposer, null, 2)
-    );
+    await writeFile(join(testDir, "composer.json"), JSON.stringify(initialComposer, null, 2));
 
     const result = await syncLaravelProject(testDir, {
       port: 8005,
@@ -44,20 +41,18 @@ describe("Laravel project synchronizer", () => {
     const updatedComposer = JSON.parse(updatedRaw);
 
     expect(updatedComposer.scripts.dev[1]).toContain(
-      "php artisan octane:start --host=0.0.0.0 --port=8005"
+      "php artisan octane:start --host=0.0.0.0 --port=8005",
     );
     expect(updatedComposer.scripts.dev[1]).toContain(
-      "php artisan reverb:start --host=0.0.0.0 --port=8805"
+      "php artisan reverb:start --host=0.0.0.0 --port=8805",
     );
     expect(updatedComposer.scripts["dev:serve"]).toBe(
-      "php artisan octane:start --host=0.0.0.0 --port=8005"
+      "php artisan octane:start --host=0.0.0.0 --port=8005",
     );
     expect(updatedComposer.scripts["dev:reverb"]).toBe(
-      "php artisan reverb:start --host=0.0.0.0 --port=8805"
+      "php artisan reverb:start --host=0.0.0.0 --port=8805",
     );
-    expect(updatedComposer.scripts.serve).toBe(
-      "php artisan serve --port=8005"
-    );
+    expect(updatedComposer.scripts.serve).toBe("php artisan serve --port=8005");
   });
 
   it("updates RoadRunner http.address in .rr.yaml", async () => {
@@ -92,17 +87,14 @@ describe("Laravel project synchronizer", () => {
   it("creates or configures pnpm-workspace.yaml when pnpm is used", async () => {
     await writeFile(
       join(testDir, "package.json"),
-      JSON.stringify({ packageManager: "pnpm@11.0.0" })
+      JSON.stringify({ packageManager: "pnpm@11.0.0" }),
     );
     await writeFile(join(testDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'");
 
     const result = await syncLaravelProject(testDir, { port: 8005 });
     expect(result.pnpmWorkspaceUpdated).toBe(true);
 
-    const pnpmWorkspace = await readFile(
-      join(testDir, "pnpm-workspace.yaml"),
-      "utf-8"
-    );
+    const pnpmWorkspace = await readFile(join(testDir, "pnpm-workspace.yaml"), "utf-8");
     expect(pnpmWorkspace).toContain("allowBuilds:");
     expect(pnpmWorkspace).toContain("esbuild: true");
     expect(pnpmWorkspace).toContain("onlyBuiltDependencies:");

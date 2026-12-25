@@ -53,7 +53,7 @@ async function killProcessTree(pid: number): Promise<void> {
     return;
   }
 
-  const allPids = [pid, ...await getDescendants(pid)];
+  const allPids = [pid, ...(await getDescendants(pid))];
 
   for (const p of allPids) {
     try {
@@ -113,7 +113,7 @@ export async function down(options: DownOptions) {
     let stoppedDeployed = 0;
     for (const project of projects) {
       // Dev (pid) servers
-      if (project.pid && await isProcessAlive(project.pid)) {
+      if (project.pid && (await isProcessAlive(project.pid))) {
         await killProcessTree(project.pid);
         await cleanupLaravelProcesses(project.path, project.port);
         await setProjectStopped(project.path);
@@ -127,8 +127,12 @@ export async function down(options: DownOptions) {
       stoppedDeployed += await stopDeployedServices(project.name);
     }
 
-    if (stoppedDev === 0 && stoppedDeployed === 0) log.info("No running servers (dev or deployed).");
-    else log.success(`Stopped ${stoppedDev} dev + ${stoppedDeployed} systemd service(s). Use 'orkestra up' for dev or 'orkestra deploy/redeploy' to restart deployed.`);
+    if (stoppedDev === 0 && stoppedDeployed === 0)
+      log.info("No running servers (dev or deployed).");
+    else
+      log.success(
+        `Stopped ${stoppedDev} dev + ${stoppedDeployed} systemd service(s). Use 'orkestra up' for dev or 'orkestra deploy/redeploy' to restart deployed.`,
+      );
     return;
   }
 
@@ -137,9 +141,10 @@ export async function down(options: DownOptions) {
   if (options.project) {
     const { listProjects } = await import("../state/store.js");
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);
@@ -184,11 +189,19 @@ export async function down(options: DownOptions) {
   if (sysStopped > 0) didStop = true;
 
   if (!didStop && !project.pid) {
-    log.info(`No dev server running for ${project.name}. Checked systemd — ${sysStopped > 0 ? `stopped ${sysStopped} service(s)` : "no active deployed services"}.`);
-    if (sysStopped === 0) log.dim("Deployed services are already stopped. Restart with: orkestra redeploy -y or orkestra deploy -y");
+    log.info(
+      `No dev server running for ${project.name}. Checked systemd — ${sysStopped > 0 ? `stopped ${sysStopped} service(s)` : "no active deployed services"}.`,
+    );
+    if (sysStopped === 0)
+      log.dim(
+        "Deployed services are already stopped. Restart with: orkestra redeploy -y or orkestra deploy -y",
+      );
     return;
   }
-  if (sysStopped > 0) log.success(`Paused ${sysStopped} deployed service(s) for ${project.name}. Resume with: orkestra redeploy -y`);
+  if (sysStopped > 0)
+    log.success(
+      `Paused ${sysStopped} deployed service(s) for ${project.name}. Resume with: orkestra redeploy -y`,
+    );
   else if (didStop) log.success(`Stopped ${project.name}`);
 
   // Fallback: kill anything still listening on the project's port
@@ -196,11 +209,16 @@ export async function down(options: DownOptions) {
     try {
       const { execFileSync } = await import("node:child_process");
       const result = execFileSync("lsof", ["-ti", `:${project.port}`], { encoding: "utf-8" });
-      const pids = result.split("\n").map((p) => parseInt(p.trim(), 10)).filter((p) => !isNaN(p));
+      const pids = result
+        .split("\n")
+        .map((p) => parseInt(p.trim(), 10))
+        .filter((p) => !isNaN(p));
       if (pids.length > 0) {
         log.dim(`Force-killing ${pids.length} process(es) still on port ${project.port}`);
         for (const p of pids) {
-          try { process.kill(p, "SIGKILL"); } catch {}
+          try {
+            process.kill(p, "SIGKILL");
+          } catch {}
         }
       }
     } catch {

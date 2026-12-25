@@ -9,6 +9,7 @@ Common issues and solutions for Orkestra.
 **Problem:** `orkestra: command not found`
 
 **Solution:**
+
 ```bash
 # Check npm global bin directory
 npm config get prefix
@@ -26,6 +27,7 @@ source ~/.bashrc
 **Problem:** `EACCES: permission denied`
 
 **Solution:**
+
 ```bash
 # Fix npm permissions
 mkdir ~/.npm-global
@@ -42,6 +44,7 @@ npm install -g orkestra
 **Problem:** `running scripts is disabled on this system`
 
 **Solution:**
+
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 ```
@@ -55,6 +58,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 **Problem:** `No proxy detected (Caddy, Nginx, Apache, or Traefik)`
 
 **Solution:**
+
 ```bash
 # Install Caddy (recommended)
 # macOS
@@ -78,6 +82,7 @@ orkestra init  # Will offer to install Caddy
 **Problem:** `Caddy failed to start`
 
 **Solution:**
+
 ```bash
 # Check if Caddy is installed
 which caddy
@@ -95,6 +100,7 @@ sudo systemctl restart caddy
 **Problem:** `Failed to write /etc/hosts`
 
 **Solution:**
+
 ```bash
 # Orkestra needs sudo access for hosts file
 # Run with sudo or ensure your user has sudo access
@@ -112,6 +118,7 @@ sudo sh -c 'echo "127.0.0.1 my-app.dev.com" >> /etc/hosts'
 **Problem:** `mkcert is required for SSL certificates`
 
 **Solution:**
+
 ```bash
 # Install mkcert
 # macOS
@@ -132,6 +139,7 @@ mkcert -install
 **Problem:** `ERR_CERT_AUTHORITY_INVALID` in browser
 
 **Solution:**
+
 ```bash
 # Reinstall the local CA
 mkcert -install
@@ -145,6 +153,7 @@ mkcert -install
 **Problem:** `permission denied` on certificate files
 
 **Solution:**
+
 ```bash
 # Copy certs to Caddy's directory
 sudo cp ~/.orkestra/certs/*.pem /etc/caddy/certs/
@@ -165,6 +174,7 @@ sudo chmod 644 /etc/caddy/certs/*.pem
 **Problem:** `listen EADDRINUSE: address already in use :::3000`
 
 **Solution:**
+
 ```bash
 # Find what's using the port
 lsof -i :3000
@@ -181,6 +191,7 @@ orkestra up --port 3001
 **Problem:** `Cannot start server without framework detection`
 
 **Solution:**
+
 ```bash
 # Ensure you're in a project directory
 cd ~/projects/my-app
@@ -197,6 +208,7 @@ echo 'startCommand: "pnpm dev"' >> .orkestra.yml
 **Problem:** `This site can't be reached`
 
 **Solution:**
+
 ```bash
 # Check if server is running
 orkestra status
@@ -220,6 +232,7 @@ cat /etc/hosts | grep my-app
 **Problem:** `No log files found`
 
 **Solution:**
+
 ```bash
 # Logs are only captured in background mode
 # Make sure you're not using --foreground flag
@@ -236,6 +249,7 @@ orkestra logs
 **Problem:** Server is running but no log output
 
 **Solution:**
+
 ```bash
 # Check if logs directory exists
 ls -la .orkestra/logs/
@@ -256,6 +270,7 @@ orkestra up -f
 **Problem:** Server crashes and restarts multiple times
 
 **Solution:**
+
 ```bash
 # Check logs for errors
 orkestra logs --stream stderr
@@ -272,6 +287,7 @@ orkestra up
 **Problem:** Server crashes but doesn't restart
 
 **Solution:**
+
 ```bash
 # Health monitoring only works in background mode
 # Make sure you're not using --foreground flag
@@ -292,6 +308,7 @@ orkestra status --verbose
 **Problem:** `cannot be loaded because running scripts is disabled`
 
 **Solution:**
+
 ```powershell
 # Run as Administrator
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
@@ -302,6 +319,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 **Problem:** `EACCES: permission denied, open '/etc/hosts'`
 
 **Solution:**
+
 ```bash
 # Grant Terminal full disk access
 # System Preferences → Security & Privacy → Privacy → Full Disk Access
@@ -313,6 +331,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 **Problem:** `Failed to restart caddy: Unit caddy.service not found`
 
 **Solution:**
+
 ```bash
 # Install Caddy properly
 sudo apt install -y caddy

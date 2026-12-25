@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { detectCapabilities } from "../../src/deployment/detector.js";
-import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,7 +10,7 @@ describe("Deployment capability detector", () => {
     const composer = {
       name: "test/laravel-app",
       require: {
-        "php": "^8.2",
+        php: "^8.2",
         "laravel/framework": "^11.0",
         "laravel/octane": "^2.0",
         "laravel/reverb": "^1.0",

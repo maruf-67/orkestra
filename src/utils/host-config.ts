@@ -37,14 +37,11 @@ async function addHostToNuxtConfig(filePath: string, domain: string): Promise<bo
 
   // Already has allowedHosts array — add to it
   if (content.includes("allowedHosts")) {
-    const updated = content.replace(
-      /allowedHosts\s*:\s*\[([^\]]*)\]/,
-      (_, existing) => {
-        const hosts = existing.trim();
-        const newEntry = hosts ? `${hosts}, "${domain}"` : `"${domain}"`;
-        return `allowedHosts: [${newEntry}]`;
-      }
-    );
+    const updated = content.replace(/allowedHosts\s*:\s*\[([^\]]*)\]/, (_, existing) => {
+      const hosts = existing.trim();
+      const newEntry = hosts ? `${hosts}, "${domain}"` : `"${domain}"`;
+      return `allowedHosts: [${newEntry}]`;
+    });
     await writeFile(filePath, updated, "utf-8");
     return true;
   }
@@ -53,7 +50,7 @@ async function addHostToNuxtConfig(filePath: string, domain: string): Promise<bo
   if (/vite\s*:\s*\{[^}]*server\s*:/s.test(content)) {
     const updated = content.replace(
       /server\s*:\s*\{/,
-      `server: {\n      allowedHosts: ["${domain}"],`
+      `server: {\n      allowedHosts: ["${domain}"],`,
     );
     await writeFile(filePath, updated, "utf-8");
     return true;
@@ -63,7 +60,7 @@ async function addHostToNuxtConfig(filePath: string, domain: string): Promise<bo
   if (/vite\s*:\s*\{/.test(content)) {
     const updated = content.replace(
       /vite\s*:\s*\{/,
-      `vite: {\n    server: {\n      allowedHosts: ["${domain}"]\n    },`
+      `vite: {\n    server: {\n      allowedHosts: ["${domain}"]\n    },`,
     );
     await writeFile(filePath, updated, "utf-8");
     return true;
@@ -73,7 +70,7 @@ async function addHostToNuxtConfig(filePath: string, domain: string): Promise<bo
   if (content.includes("defineNuxtConfig({")) {
     const updated = content.replace(
       /defineNuxtConfig\(\{/,
-      `defineNuxtConfig({\n  vite: {\n    server: {\n      allowedHosts: ["${domain}"]\n    }\n  },`
+      `defineNuxtConfig({\n  vite: {\n    server: {\n      allowedHosts: ["${domain}"]\n    }\n  },`,
     );
     await writeFile(filePath, updated, "utf-8");
     return true;
@@ -87,14 +84,11 @@ async function addHostToViteConfig(filePath: string, domain: string): Promise<bo
   if (content.includes(domain)) return false;
 
   if (content.includes("allowedHosts")) {
-    const updated = content.replace(
-      /allowedHosts\s*:\s*\[([^\]]*)\]/,
-      (_, existing) => {
-        const hosts = existing.trim();
-        const newEntry = hosts ? `${hosts}, "${domain}"` : `"${domain}"`;
-        return `allowedHosts: [${newEntry}]`;
-      }
-    );
+    const updated = content.replace(/allowedHosts\s*:\s*\[([^\]]*)\]/, (_, existing) => {
+      const hosts = existing.trim();
+      const newEntry = hosts ? `${hosts}, "${domain}"` : `"${domain}"`;
+      return `allowedHosts: [${newEntry}]`;
+    });
     await writeFile(filePath, updated, "utf-8");
     return true;
   }
@@ -102,7 +96,7 @@ async function addHostToViteConfig(filePath: string, domain: string): Promise<bo
   if (content.includes("server:")) {
     const updated = content.replace(
       /server\s*:\s*\{/,
-      `server: {\n    allowedHosts: ["${domain}"],`
+      `server: {\n    allowedHosts: ["${domain}"],`,
     );
     await writeFile(filePath, updated, "utf-8");
     return true;
@@ -110,7 +104,7 @@ async function addHostToViteConfig(filePath: string, domain: string): Promise<bo
 
   const updated = content.replace(
     /defineConfig\(\{/,
-    `defineConfig({\n  server: {\n    allowedHosts: ["${domain}"]\n  },`
+    `defineConfig({\n  server: {\n    allowedHosts: ["${domain}"]\n  },`,
   );
   if (updated !== content) {
     await writeFile(filePath, updated, "utf-8");

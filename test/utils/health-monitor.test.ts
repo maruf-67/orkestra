@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -127,7 +127,7 @@ afterEach(async () => {
 async function runUntilRestart(): Promise<void> {
   monitor.startMonitoring(dir);
   await vi.advanceTimersByTimeAsync(1200); // health check fires
-  await vi.advanceTimersByTimeAsync(50);   // restart delay elapses
+  await vi.advanceTimersByTimeAsync(50); // restart delay elapses
 }
 
 describe("auto-restart binds the port recorded in state", () => {

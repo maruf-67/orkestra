@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtemp, writeFile, rm, existsSync } from "node:fs/promises";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -53,7 +53,14 @@ vi.mock("prompts", () => ({
   default: h.promptsConfirm,
 }));
 vi.mock("../../src/utils/logger.js", () => ({
-  log: { plain: vi.fn(), info: vi.fn(), dim: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() },
+  log: {
+    plain: vi.fn(),
+    info: vi.fn(),
+    dim: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+  },
   heading: vi.fn(),
   spinner: () => ({ start: vi.fn(), stop: vi.fn(), succeed: vi.fn(), fail: vi.fn() }),
 }));
@@ -115,18 +122,42 @@ function resetCommonMocks() {
     provider: {
       installDependencies: vi.fn().mockResolvedValue({ durationMs: 100 }),
       services: vi.fn().mockResolvedValue([
-        { type: "octane", port: 8022, command: "php artisan octane:start --port=8022 --host=0.0.0.0", octaneServer: "swoole", maxRequests: 250 },
-        { type: "queue", port: 0, command: "php artisan queue:work --sleep=3 --tries=3", queueConnection: "redis", queues: ["default"], sleep: 3, tries: 3, timeout: 60, maxJobs: null, maxTime: null },
-        { type: "reverb", port: 8822, command: "php artisan reverb:start --port=8822", },
+        {
+          type: "octane",
+          port: 8022,
+          command: "php artisan octane:start --port=8022 --host=0.0.0.0",
+          octaneServer: "swoole",
+          maxRequests: 250,
+        },
+        {
+          type: "queue",
+          port: 0,
+          command: "php artisan queue:work --sleep=3 --tries=3",
+          queueConnection: "redis",
+          queues: ["default"],
+          sleep: 3,
+          tries: 3,
+          timeout: 60,
+          maxJobs: null,
+          maxTime: null,
+        },
+        { type: "reverb", port: 8822, command: "php artisan reverb:start --port=8822" },
       ]),
       prepare: vi.fn().mockResolvedValue(undefined),
       build: vi.fn().mockResolvedValue({ durationMs: 100 }),
     },
-    detection: { framework: "laravel", version: "11", packageManager: "composer", buildCommand: "build" },
+    detection: {
+      framework: "laravel",
+      version: "11",
+      packageManager: "composer",
+      buildCommand: "build",
+    },
   });
 
   h.syncGitBranch.mockResolvedValue({ currentCommit: "abc1234" });
-  h.systemd.getServiceName.mockImplementation((name: string, type: string) => `orkestra-${name}-${type}`);
+  h.systemd.getServiceName.mockImplementation(
+    (name: string, type: string) => `orkestra-${name}-${type}`,
+  );
   h.systemd.installService.mockResolvedValue(undefined);
   h.systemd.restartAndVerify.mockResolvedValue("active");
   h.systemd.journal.mockResolvedValue("service logs");
@@ -201,15 +232,19 @@ describe("redeploy Laravel (octane/queue/reverb)", () => {
     expect(provider.installDependencies).toHaveBeenCalled();
 
     // php artisan optimize:clear & optimize
-    expect(h.run).toHaveBeenCalledWith("php", ["artisan", "optimize:clear", "--no-interaction"], { cwd: dir });
-    expect(h.run).toHaveBeenCalledWith("php", ["artisan", "optimize", "--no-interaction"], { cwd: dir });
+    expect(h.run).toHaveBeenCalledWith("php", ["artisan", "optimize:clear", "--no-interaction"], {
+      cwd: dir,
+    });
+    expect(h.run).toHaveBeenCalledWith("php", ["artisan", "optimize", "--no-interaction"], {
+      cwd: dir,
+    });
 
     // Services installed with frozen ports
     expect(h.systemd.installService).toHaveBeenCalledTimes(3); // octane, queue, reverb
-    const octaneCall = h.systemd.installService.mock.calls.find(c => c[0] === "octane");
+    const octaneCall = h.systemd.installService.mock.calls.find((c) => c[0] === "octane");
     expect(octaneCall).toBeTruthy();
     expect((octaneCall?.[2] || {})?.port).toBe(8022); // frozen from state
-    const reverbCall = h.systemd.installService.mock.calls.find(c => c[0] === "reverb");
+    const reverbCall = h.systemd.installService.mock.calls.find((c) => c[0] === "reverb");
     expect(reverbCall![2]).toBeTruthy();
     expect((reverbCall?.[2] || {})?.port).toBe(8822); // frozen from state.reverbPort
 
@@ -237,7 +272,7 @@ describe("redeploy Laravel (octane/queue/reverb)", () => {
     await redeploy({ dir, yes: true, skipOptimize: true });
 
     // No php artisan optimize calls
-    const optimizeCalls = h.run.mock.calls.filter(c => c[1]?.includes?.("optimize"));
+    const optimizeCalls = h.run.mock.calls.filter((c) => c[1]?.includes?.("optimize"));
     expect(optimizeCalls.length).toBe(0);
     expect(h.systemd.restartAndVerify).toHaveBeenCalledTimes(3);
   });
@@ -252,11 +287,14 @@ describe("redeploy Node (Next.js) with skipBuild", () => {
         installDependencies: vi.fn().mockResolvedValue({ durationMs: 100 }),
         prepare: vi.fn().mockResolvedValue(undefined),
         build: vi.fn().mockResolvedValue({ durationMs: 100 }),
-        services: vi.fn().mockResolvedValue([
-          { type: "web", port: 8022, command: "next start" },
-        ]),
+        services: vi.fn().mockResolvedValue([{ type: "web", port: 8022, command: "next start" }]),
       },
-      detection: { framework: "next.js", version: "15", packageManager: "npm", buildCommand: "build" },
+      detection: {
+        framework: "next.js",
+        version: "15",
+        packageManager: "npm",
+        buildCommand: "build",
+      },
     });
   });
 

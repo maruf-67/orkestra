@@ -34,16 +34,26 @@ orkestra/
 ├── src/
 │   ├── cli.ts              # CLI entry point
 │   ├── commands/           # Command implementations
-│   ├── detection/          # Framework/proxy detection
-│   ├── providers/          # Provider implementations
-│   ├── state/              # State management
+│   ├── config/             # .orkestra.yml schema, loader, enums
+│   ├── deployment/         # Deploy pipeline, providers, lock, installs
+│   ├── detection/          # Framework/proxy/runtime detection
+│   ├── providers/          # Proxy, runtime, hosts, service, share providers
+│   ├── services/           # Systemd units and toolchain resolution
+│   ├── remote/             # SSH remote deployment
+│   ├── security/           # Secret/injection/CVE scanners and audit trail
+│   ├── monitoring/         # Metrics collection
+│   ├── mcp/                # Model Context Protocol server
+│   ├── state/              # Atomic state management
 │   ├── platform/           # Platform-specific code
 │   └── utils/              # Utility functions
-├── test/                   # Test files
+├── test/                   # Test files (included in typecheck)
 ├── docs/                   # Documentation
+├── .github/workflows/      # CI and release automation
 ├── dist/                   # Built output
 ├── package.json
-└── tsconfig.json
+├── tsconfig.json
+├── eslint.config.js
+└── .prettierrc.json
 ```
 
 ## Development Workflow
@@ -117,13 +127,16 @@ chore: maintenance tasks
 ## Code Style
 
 - TypeScript strict mode (`strict`, `noUnusedLocals`, `noUnusedParameters`,
-  `noFallthroughCasesInSwitch`)
-- `typecheck` is the lint gate: `tsc --noEmit`
-- No ESLint or Prettier is configured; match the surrounding style
+  `noFallthroughCasesInSwitch`); tests are type-checked with `tsconfig.test.json`
+- ESLint (`bun run lint`) and Prettier (`bun run format:check`) enforce style
 
 ```bash
-# Type check (the lint gate)
+# Type check (app + tests)
 bun run typecheck
+
+# ESLint / Prettier
+bun run lint
+bun run format:check
 
 # Tests
 bun run test

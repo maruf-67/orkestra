@@ -19,7 +19,7 @@ export async function restart(options: RestartOptions) {
   }
 
   // Stop if running
-  if (project.pid && await isProcessAlive(project.pid)) {
+  if (project.pid && (await isProcessAlive(project.pid))) {
     const stopSpin = spinner(`Stopping ${project.name}...`);
     stopSpin.start();
     process.kill(project.pid, "SIGTERM");

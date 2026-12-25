@@ -5,6 +5,53 @@ All notable changes to Orkestra will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Quote and validate values interpolated into remote SSH commands; validate git
+  branch names before use (including `deploy --remote`).
+- Remove the last Windows `shell: true` call (`where.exe` lookup) so arguments
+  are never interpreted by `cmd.exe`.
+- Fix Bun audit JSON parsing, which previously reported zero vulnerabilities for
+  every Bun project because Bun's flat package-map shape was parsed as npm's.
+- Make `orkestra audit` exit non-zero on critical findings and report when the
+  audit trail event could not be persisted.
+- Validate localtunnel subdomains and clean up tunnel child processes on
+  timeout/error.
+
+### Added
+
+- Production-only dependency installs for every framework. Deploy, redeploy,
+  and rollback use `composer install --no-dev --optimize-autoloader` (flags
+  cannot remove those required options) and production Node installs for bun,
+  pnpm, npm, and yarn, including production-safe fallback installs.
+- Atomic exclusive deploy/redeploy lock with stale-lock recovery, shared by
+  `deploy` and `redeploy`.
+- Atomic state/session writes; corrupt state is quarantined with a warning
+  instead of being silently discarded.
+- `orkestra start --no-build`; expanded port allocation range to 65535.
+- `LICENSE` (MIT), ESLint/Prettier configuration, and tests covering remote
+  quoting, CVE JSON shapes, locks, state recovery, systemd failures, share
+  validation, `check --fix`, and audit exit codes.
+
+### Fixed
+
+- Deployment commands (`deploy`, `redeploy`, `rollback`, MCP tools) fail closed
+  on invalid `.orkestra.yml` instead of silently deploying default branch/reset
+  settings.
+- `orkestra check --fix` no longer prints "Fixes applied" without changing
+  anything; it creates a starter config when missing and exits non-zero on
+  unresolved errors.
+- Systemd daemon reload/enable/stop failures now throw, and non-Linux installs
+  fail with an explicit error instead of silently doing nothing.
+- Aligned configuration schema/enums with documented Traefik and runtime
+  managers, and updated README/docs/CI/release (OS matrix, `bun audit` gate,
+  tests in typecheck, tag/version verification, coverage gate, provenance).
+- Dependency update: re-pinned TypeScript 5.9.x for tsup 9 DTS compatibility
+  after TypeScript 7 broke the build; audit reports no known vulnerabilities.
+- Removed tracked `.ai/context` session artifacts (`.ai/` is ignored).
+
 ## [1.0.14] - 2026-10-11
 
 `orkestra init` could not register any project. Reported from the field; the
@@ -13,8 +60,8 @@ cause was three bugs stacked on top of each other.
 ### Fixed
 
 - **`Generated Caddyfile is invalid; nothing was changed. Error: reading config
-  file: open /etc/caddy/Caddyfile.orkestra-candidate: no such file or
-  directory`**
+file: open /etc/caddy/Caddyfile.orkestra-candidate: no such file or
+directory`**
 
   Nothing was wrong with the generated Caddyfile. Three separate defects:
 
@@ -25,7 +72,7 @@ cause was three bugs stacked on top of each other.
   2. That failure was swallowed by `.catch(() => {})`, so `caddy validate` was
      then invoked against a path that did not exist and reported
      `no such file or directory`.
-  3. `writeAndReload()` turned that into *"Generated Caddyfile is invalid"* — so
+  3. `writeAndReload()` turned that into _"Generated Caddyfile is invalid"_ — so
      a perfectly good config was rejected, and the error pointed at the config
      file instead of at the missing permission.
 
@@ -83,8 +130,8 @@ paths: a public domain yields the auto-HTTPS block, a `.test` domain yields
   Verified non-vacuous twice: reverting `validate()` to a bare `writeFile` fails
   4 of the 7, and emulating the EACCES the user hit fails all 6 behavioural
   tests. With the failure emulated, the message is now the actionable one:
-  *"Could not validate the generated Caddyfile; nothing was changed. Could not
-  stage a candidate config at … The configuration itself has not been checked."*
+  _"Could not validate the generated Caddyfile; nothing was changed. Could not
+  stage a candidate config at … The configuration itself has not been checked."_
 
 ### Fixed
 
@@ -165,7 +212,7 @@ the argument for covering them.
   `execFileSync` with an argv array.
 
   Two of them needed `2>/dev/null || true` purely to swallow an error and a
-  non-zero exit, which is *why* they were written that way. `readlinkOrEmpty()`
+  non-zero exit, which is _why_ they were written that way. `readlinkOrEmpty()`
   and `lsofPidsOrEmpty()` do both in JS. All three validate their input, and so
   does `getDescendants`: a non-integer pid would be read by `ps` as an option
   rather than an argument, so it is rejected before `ps` is called.
@@ -195,7 +242,7 @@ plus a self-inflicted regression found while doing it.
 
 - **Five error messages pointed at a command that no longer exists.** Deleting
   `src/commands/register.ts` in 1.0.10 was correct — it had zero importers and was
-  never registered in `cli.ts`. But the command *name* was still in user-facing
+  never registered in `cli.ts`. But the command _name_ was still in user-facing
   guidance, so the deletion turned real errors into advice for a command users
   could not run:
 
@@ -269,7 +316,7 @@ and then verifying against real behaviour rather than by reading code.
   read, YAML parse and schema validation in a single `catch` and returned `null`,
   so a config that existed but failed validation was indistinguishable from one
   that was not there. `commands/up.ts` does `port = config?.port ||
-  framework.port`, so any bad field sent the project to the framework default
+framework.port`, so any bad field sent the project to the framework default
   with nothing printed:
 
       .orkestra.yml   port: "8022"      (quoted — an ordinary YAML slip)
@@ -312,12 +359,12 @@ and then verifying against real behaviour rather than by reading code.
   and `.option()` returns the Command, not the Option, so there was nothing to
   chain onto. All of these failed silently:
 
-  | input | previous behaviour |
-  |---|---|
-  | `--strategy resset` | `git.ts` does `if (strategy === "reset") { reset --hard } else { git pull }`, so the typo ran `git pull` |
-  | `--stream err` | matched no entries; the command printed nothing |
-  | `--provider foo` | `detectShareProvider` fell through to auto-detect and silently picked a different provider |
-  | `--shell fish` | accepted by Commander, then discarded — `shell.ts` read only `$SHELL`. The option was in the help text and did nothing |
+  | input               | previous behaviour                                                                                                     |
+  | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `--strategy resset` | `git.ts` does `if (strategy === "reset") { reset --hard } else { git pull }`, so the typo ran `git pull`               |
+  | `--stream err`      | matched no entries; the command printed nothing                                                                        |
+  | `--provider foo`    | `detectShareProvider` fell through to auto-detect and silently picked a different provider                             |
+  | `--shell fish`      | accepted by Commander, then discarded — `shell.ts` read only `$SHELL`. The option was in the help text and did nothing |
 
   Six options are now constrained via `addOption(new Option(...).choices(...))`,
   and `--shell` is honoured with per-shell arguments and a clear error when the
@@ -330,12 +377,12 @@ and then verifying against real behaviour rather than by reading code.
   performed nothing and still returned `{ serviceName, action, currentStatus }` —
   a caller asking to enable a unit was told it had. `serviceName` also went
   unvalidated into `sudo systemctl`, and `toCommit` unvalidated into `git
-  checkout`. Since an MCP client is a language model, these are influenced
+checkout`. Since an MCP client is a language model, these are influenced
   strings. `serviceName` must now be a unit name, `toCommit` a hex sha (which
   also stops a leading `-` being read by git as an option), `dir` absolute, and
   `reverbPort` / `limit` range-checked.
 
-- **`remote.port` had no bounds at all.** Now 1-65535, deliberately *not*
+- **`remote.port` had no bounds at all.** Now 1-65535, deliberately _not_
   1024-65535 like the application ports: we connect to it over SSH, so 22 is
   legitimate, unlike a port a non-root systemd unit has to bind.
 
@@ -364,7 +411,7 @@ Coverage 26.24% → 28.02% statements. `src/mcp/tools.ts` 8.1% → 62.16%;
 `src/config/loader.ts` → 85%.
 
 **Still uncovered:** `commands/up.ts` (426 lines) and `utils/health.ts` (319 lines)
-remain at 0%. This release makes their *port decision* shared and tested, but the
+remain at 0%. This release makes their _port decision_ shared and tested, but the
 surrounding orchestration — spinners, process spawning, proxy reconfiguration — is
 not. That needs an injectable process/filesystem seam and is the honest remaining
 gap, unchanged by this release.
@@ -381,12 +428,12 @@ code.
 - **Arguments are no longer mangled by a shell, and can no longer be injected.**
   `utils/exec.ts` passed every argument through `/bin/sh` (`execa({ shell })`).
   Two consequences:
-  - *Correctness.* Any argument containing a shell metacharacter broke. Real
+  - _Correctness._ Any argument containing a shell metacharacter broke. Real
     case: `git log -1 --format=%an|||%s` failed with
     `/bin/sh: Syntax error: "|" unexpected`, so `getCurrentGitInfo()` returned
     author `"unknown"` and an empty message for **every** deployment — deploy
     history has never recorded a real author.
-  - *Security.* Arguments are built from project-controlled values (domains,
+  - _Security._ Arguments are built from project-controlled values (domains,
     project names, paths, service names), so a shell interpreted them.
 
   Execa now passes args as an argv array straight to `execve`. Verified safe:
@@ -396,7 +443,7 @@ code.
   `shell: true` because Node cannot exec a `.cmd` shim directly.
 
 - **`.git/info/exclude` never protected a tracked `.orkestra.yml`.** The 1.0.6 fix
-  added the file to the exclude list, but that only affects *untracked* files.
+  added the file to the exclude list, but that only affects _untracked_ files.
   Since `.orkestra.yml` normally ships in the repository, `reset --hard`
   overwrote it regardless and the protection was a no-op. Verified directly:
   with a tracked file and a host-specific value, `reset --hard` reverts it every
@@ -409,8 +456,8 @@ code.
   `detectPortFromProject()` wrapped `JSON.parse` in `catch {}`, so a malformed
   file returned `null`, the caller fell back to a default, and the project
   landed on a port nobody chose — invisible, and the same class as every other
-  port bug. A `readJsonIfPresent()` helper now separates *missing* (normal,
-  silent) from *invalid* (warns, naming the file and the consequence). Files
+  port bug. A `readJsonIfPresent()` helper now separates _missing_ (normal,
+  silent) from _invalid_ (warns, naming the file and the consequence). Files
   matched by regex, such as `.env` and `.rr.yaml`, cannot fail to parse, so
   absence remains their only failure mode and stays silent.
 
@@ -484,7 +531,7 @@ Two fixes on the deploy path, one of them a regression introduced by 1.0.8.
 - **`deploy --dry-run` no longer fails when the toolchain is incomplete.**
   Regression from 1.0.8. `resolveBinaries` became strict — it throws when `php`
   or `composer` cannot be resolved, which is correct for a real deploy because
-  those paths are baked into systemd `ExecStart`. But it was called *before* the
+  those paths are baked into systemd `ExecStart`. But it was called _before_ the
   dry-run guard, so the read-only preview aborted on exactly the condition it
   exists to report. A preview now always renders and names the problem:
 
@@ -510,30 +557,32 @@ Two fixes on the deploy path, one of them a regression introduced by 1.0.8.
   port other than the one in `.orkestra.yml`, breaking bookmarks, `.env` and the
   Caddy mapping:
 
-  | Call site | Before |
-  |---|---|
-  | `commands/up.ts` | `findAvailablePort(port)` |
-  | `commands/start.ts` | `findAvailablePort(port)` |
-  | `utils/health.ts` | `findAvailablePort(port)` — and **unconditionally** |
+  | Call site           | Before                                              |
+  | ------------------- | --------------------------------------------------- |
+  | `commands/up.ts`    | `findAvailablePort(port)`                           |
+  | `commands/start.ts` | `findAvailablePort(port)`                           |
+  | `utils/health.ts`   | `findAvailablePort(port)` — and **unconditionally** |
 
   The health-monitor path was the worst of the three: it re-resolved the port on
-  *every* auto-restart rather than only on a real conflict. All three now pass
+  _every_ auto-restart rather than only on a real conflict. All three now pass
   the project path, and the health path only scans when the configured port is
   genuinely occupied. This is the same failure you hit repeatedly across
   1.0.2–1.0.5, so it is worth confirming against `texel-front` before merging.
 
 ### Changed
+
 - `isPortOccupied` was duplicated privately in `commands/up.ts` and
   `commands/start.ts`. Promoted to `state/ports.ts` and exported, so the health
   monitor uses the same check instead of re-deriving it. Probing `127.0.0.1` is
   the conservative direction, since a listener on `0.0.0.0` also holds loopback.
-- Deployments that fail *before* the pipeline lock — an unresolvable toolchain, or
+- Deployments that fail _before_ the pipeline lock — an unresolvable toolchain, or
   an undetectable framework — throw rather than being recorded in the deployment
   report, so they leave no entry in deploy history. Pre-existing behaviour, not
   introduced here; `rollback` and `orkestra audit --history` cannot see these
   failures. Tracked as a follow-up.
 
 ### Added
+
 - `test/deployment/dry-run-and-port-guard.test.ts` (5) and
   `test/state/port-affinity.test.ts` (4). Suite 210 → 219. The port suite
   includes a structural guard that fails if any `findAvailablePort` call site
@@ -548,7 +597,7 @@ below was found by exercising the real binaries, not by reading the code.
 
 - **Caddy no longer corrupts the Caddyfile when a site block contains a nested
   block.** Site blocks were matched with `^\\s*domain\\s*\\{[^}]*\\}`, and `[^}]*`
-  stops at the *first* `}`, so any block containing `tls { }`, `handle { }`,
+  stops at the _first_ `}`, so any block containing `tls { }`, `handle { }`,
   `route { }` or `header { }` was rewritten only up to the inner brace. The
   orphaned remainder was not merely untidy — verified against the real `caddy`
   binary, the truncated file adapts to a config that **listens on the
@@ -563,8 +612,9 @@ below was found by exercising the real binaries, not by reading the code.
   So a single deploy of a domain with a nested block could make Caddy compete
   with the application for its port. Block matching is now a brace-depth scan
   that respects quoted matchers, so the block is replaced or removed whole.
+
 - **Caddy reload failures are no longer swallowed.** Both the `systemctl reload
-  caddy` and the `caddy reload` paths discarded their exit code, so a config
+caddy` and the `caddy reload` paths discarded their exit code, so a config
   Caddy rejected still reported success — the same silent-drift class as the
   Reverb port bug. Both paths now throw with the captured stderr.
 - **Caddy config is validated before it is written.** `caddy validate` was never
@@ -575,7 +625,7 @@ below was found by exercising the real binaries, not by reading the code.
   `resolveBinaries` fell back to a bare command name whenever `mise which`
   failed — untrusted project config, or a version not yet installed. `php` and
   `composer` are baked into systemd `ExecStart`, so systemd ran the unit with a
-  minimal PATH and either failed to start or silently used a *different* system
+  minimal PATH and either failed to start or silently used a _different_ system
   PHP than the project targets, while the deploy reported success. Both now
   raise `BinaryResolutionError` naming the tool, the reason, and the fix. Tools
   that are not `ExecStart` paths (`node`, `bun`, `pnpm`, `yarn`, `npm`) still
@@ -585,7 +635,7 @@ below was found by exercising the real binaries, not by reading the code.
   tools as inactive. Now run automatically; opt out with
   `resolveBinaries(cwd, { trustProject: false })`.
 - **Services are verified after restart instead of assumed.** `systemctl restart`
-  succeeds once the unit is *started*, which for `Type=simple` means the process
+  succeeds once the unit is _started_, which for `Type=simple` means the process
   was forked. With `Restart=always` a unit that dies immediately loops forever
   and still reports a successful restart, so deploys claimed services were
   "restarted" while they were crash-looping. Units are now polled for a settle
@@ -607,10 +657,12 @@ below was found by exercising the real binaries, not by reading the code.
   as a raw stack trace and an unreliable exit code.
 
 ### Changed
+
 - `LimitNOFILE=65535` was set on the web, Octane and Reverb units but missing
   from the queue worker, which is the unit most likely to exhaust descriptors.
 
 ### Added
+
 - `test/providers/caddy.test.ts` 22 → 27, `test/services/mise-resolver.test.ts`
   (12) and `test/services/systemd-hardening.test.ts` (22). Suite 167 → 210.
   All four generated unit types were additionally checked with the real
@@ -619,6 +671,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.7] - 2026-10-03
 
 ### Fixed
+
 - **Hosts file no longer destroys subdomain entries.** `HostsFileProvider` matched
   domains with `line.includes(domain)`, so `add("texelbd.com")` or
   `remove("texelbd.com")` also matched `api.texelbd.com` and `reverb.texelbd.com`
@@ -638,12 +691,13 @@ below was found by exercising the real binaries, not by reading the code.
   literal rule names inside its own `it(...)` titles and `toContain()` assertions. AWS's
   published documentation keys are now always ignored; fixtures under
   `test/`/`spec/`/`fixtures/` are suppressed only when the line carries an explicit
-  `example`/`dummy`/`fake` marker *outside the matched credential itself*; and the
+  `example`/`dummy`/`fake` marker _outside the matched credential itself_; and the
   scanner's own suite is exempt alongside `src/security/`. A genuine leak or
   vulnerability committed under `test/` is still reported, and both cases are pinned by
   tests.
 
 ### Changed
+
 - Migrated the toolchain from pnpm to Bun 1.4+ for install, build, test, and type
   checking. `pnpm-lock.yaml` and `pnpm-workspace.yaml` are replaced by `bun.lock`;
   pnpm's `allowBuilds` maps to `trustedDependencies` in `package.json`.
@@ -653,11 +707,12 @@ below was found by exercising the real binaries, not by reading the code.
 - Added `bun run test:coverage` and `bun run check` (typecheck, test, build), plus
   `@vitest/coverage-v8`, which was previously missing so coverage could not be
   measured at all.
-- Installation docs now list `bun add -g orkestra` first. Orkestra still *detects*
+- Installation docs now list `bun add -g orkestra` first. Orkestra still _detects_
   pnpm, npm, yarn, and composer when deploying applications — that is a feature for
   target projects and is unchanged.
 
 ### Added
+
 - Test coverage for the highest-risk previously untested code: Caddyfile domain-block
   editing, exact-name hosts-file matching, the security scanners, and port resolution
   across all three framework providers. The suite grew from 97 to 167 tests;
@@ -667,6 +722,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.6] - 2026-10-03
 
 ### Fixed
+
 - **Reverb no longer hardcoded to port 8080.** `systemd.ts` rendered `REVERB_PORT` from
   `options.reverbPort || 8080`, but neither the deploy pipeline nor `redeploy` passed
   `reverbPort` to `installService`, so every deploy silently rewrote the Reverb unit to
@@ -690,6 +746,7 @@ below was found by exercising the real binaries, not by reading the code.
   repository default by the default `reset` sync strategy.
 
 ### Changed
+
 - Added `src/deployment/ports.ts` as the single source of truth for port and domain
   resolution (`resolvePorts`, `freezeAgainstState`). The precedence chain was previously
   duplicated across five call sites, which is how the Reverb port drift recurred across
@@ -703,6 +760,7 @@ below was found by exercising the real binaries, not by reading the code.
 - Removed `ServicesManager.setupLaravelServices`, which had no callers.
 
 ### Added
+
 - Regression coverage for all of the above: `test/deployment/ports.test.ts`,
   `test/deployment/laravel-provider-ports.test.ts`, `test/services/systemd-units.test.ts`
   (test suite grew from 51 to 90 tests).
@@ -710,6 +768,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.5] - 2026-09-10
 
 ### Fixed
+
 - `orkestra down` now stops deployed systemd services (`octane`, `web`, `queue`, `reverb`)
   in addition to the local dev process, so deployed applications can be paused. Previously
   it only killed the dev PID tree and reported "No server running" for deployed services.
@@ -717,6 +776,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.4] - 2026-09-10
 
 ### Fixed
+
 - `reverbPort` and `reverbDomain` are persisted in `~/.orkestra/state.json` and preserved
   across `deploy`, preventing the Reverb port from reverting to 8080 after a git sync.
 - `redeploy` preserves Reverb configuration from deployment state when `.orkestra.yml` is
@@ -725,24 +785,28 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.3] - 2026-09-10
 
 ### Added
+
 - `orkestra redeploy`: git sync, dependency install (Composer for Laravel, bun/pnpm/npm for
   Node), `optimize:clear` + `optimize`, then service restart — without touching ports,
   domains, or the Caddy configuration.
 - `--skip-build` and `--skip-optimize` flags for targeted restarts.
 
 ### Fixed
+
 - `deploy` preserves the deployed port and domain after `git reset --hard`, preventing the
   reverse proxy and systemd units from drifting to a repository default.
 
 ## [1.0.2] - 2026-09-10
 
 ### Fixed
+
 - Caddy domain block matching now anchors on an exact domain match, so registering one domain
   no longer rewrites neighbouring proxy blocks.
 
 ## [1.0.1] - 2026-09-10
 
 ### Added
+
 - Security audit bundle: secrets and PII detection (including Bangladeshi NID and phone
   patterns), injection and validation gap detection (SQLi, command injection, XSS), and
   online CVE lookups via npm audit, Composer audit, and OSV.dev.
@@ -753,6 +817,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [1.0.0] - 2026-07-25
 
 ### Added
+
 - Share projects via tunnel using localtunnel
 - QR code generation for mobile sharing
 - Session persistence for active tunnels
@@ -779,11 +844,13 @@ below was found by exercising the real binaries, not by reading the code.
 - Platform-aware cert directory resolution
 
 ### Changed
+
 - Port detection now uses config file priority
 - Better error messages with install instructions
 - Updated README with comprehensive documentation
 
 ### Fixed
+
 - Port detection for `--port=XXX` format (with equals sign)
 - Bash completion script escaping issue
 - Runtime providers using global `which()` function
@@ -792,6 +859,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [0.4.0] - 2026-07-24
 
 ### Added
+
 - `up --all` to start all registered projects
 - `down --all` to stop all running servers
 - Health monitoring with auto-restart
@@ -803,6 +871,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [0.3.0] - 2026-07-24
 
 ### Added
+
 - Log capture to `.orkestra/logs/<project>.log`
 - `up --foreground` for direct output
 - `logs --follow` for real-time logging
@@ -814,6 +883,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [0.2.0] - 2026-07-24
 
 ### Added
+
 - `up` command with auto-registration
 - `down` command to stop servers
 - `status` command to show project status
@@ -824,6 +894,7 @@ below was found by exercising the real binaries, not by reading the code.
 ## [0.1.0] - 2026-07-23
 
 ### Added
+
 - Initial release
 - `register` command for project registration
 - `remove` command for cleanup

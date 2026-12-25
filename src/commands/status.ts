@@ -76,7 +76,12 @@ async function getMemoryUsage(pid: number): Promise<string> {
   return "-";
 }
 
-function formatProjectJson(project: ProjectState, isRunning: boolean, uptime: string, memory: string) {
+function formatProjectJson(
+  project: ProjectState,
+  isRunning: boolean,
+  uptime: string,
+  memory: string,
+) {
   return {
     name: project.name,
     domain: project.domain,
@@ -136,9 +141,10 @@ export async function status(options: StatusOptions) {
 
   // Filter by project name if provided
   if (options.project) {
-    const match = projects.filter(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = projects.filter(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (match.length === 0) {
       log.error(`Project not found: ${options.project}`);
@@ -164,13 +170,13 @@ export async function status(options: StatusOptions) {
       const uptime = isRunning ? calculateUptime(project.startedAt) : "-";
       const memory = isRunning && project.pid ? await getMemoryUsage(project.pid) : "-";
       return { project, isRunning, uptime, memory };
-    })
+    }),
   );
 
   // JSON output
   if (options.json) {
     const jsonOutput = results.map(({ project, isRunning, uptime, memory }) =>
-      formatProjectJson(project, isRunning, uptime, memory)
+      formatProjectJson(project, isRunning, uptime, memory),
     );
     log.plain(JSON.stringify(jsonOutput, null, 2));
     return;
@@ -207,7 +213,7 @@ export async function status(options: StatusOptions) {
           freshProjects.map(async (project) => {
             const isRunning = project.pid ? await isProcessAlive(project.pid) : false;
             return { project, isRunning };
-          })
+          }),
         );
 
         // Clear and redraw

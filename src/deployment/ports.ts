@@ -60,7 +60,7 @@ function firstPort(...candidates: Array<number | undefined | null>): number | un
  */
 export function freezeAgainstState(
   config: OrkestraConfig | null | undefined,
-  state: ProjectState | null | undefined
+  state: ProjectState | null | undefined,
 ): OrkestraConfig | null {
   if (!config || !state) return config ?? null;
 
@@ -132,10 +132,10 @@ export function resolvePorts(
     state?: ProjectState | null;
     projectName?: string;
     defaultApiPort?: number;
-  } = {}
+  } = {},
 ): ResolvedPorts {
   const state = options.state ?? null;
-  const cfg = state ? freezeAgainstState(config, state) : config ?? null;
+  const cfg = state ? freezeAgainstState(config, state) : (config ?? null);
 
   const proxy = proxySection(cfg);
   const projectName = options.projectName ?? cfg?.name ?? "app";
@@ -147,7 +147,7 @@ export function resolvePorts(
       cfg?.services?.octane?.port,
       cfg?.port,
       options.defaultApiPort,
-      DEFAULT_API_PORT
+      DEFAULT_API_PORT,
     ) ?? DEFAULT_API_PORT;
 
   const reverbPort =
@@ -156,17 +156,13 @@ export function resolvePorts(
       proxy?.realtime?.port,
       cfg?.services?.reverb?.port,
       cfg?.reverbPort,
-      DEFAULT_REVERB_PORT
+      DEFAULT_REVERB_PORT,
     ) ?? DEFAULT_REVERB_PORT;
 
   // The API domain must never fall back to the Reverb domain. Doing so pointed
   // the public HTTP endpoint at the WebSocket host whenever only a realtime
   // domain was configured, which silently served the API from the wrong vhost.
-  const apiDomain =
-    state?.domain ??
-    proxy?.api?.domain ??
-    cfg?.domain ??
-    `${projectName}.dev.com`;
+  const apiDomain = state?.domain ?? proxy?.api?.domain ?? cfg?.domain ?? `${projectName}.dev.com`;
 
   const reverbDomain =
     state?.reverbDomain ??

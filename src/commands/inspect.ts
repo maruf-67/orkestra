@@ -54,15 +54,18 @@ export async function inspect(dirOption?: string, options?: InspectOptions) {
           capabilities: resolved?.detection.capabilities || {},
         },
         null,
-        2
-      )
+        2,
+      ),
     );
     return;
   }
 
   heading(`Project Inspection: ${projectName}`);
   table([
-    ["Framework", `${frameworkName} ${resolved?.detection.version ? `(${resolved.detection.version})` : ""}`],
+    [
+      "Framework",
+      `${frameworkName} ${resolved?.detection.version ? `(${resolved.detection.version})` : ""}`,
+    ],
     ["Language", language],
     ["Package Manager", packageManager],
     ["Runtime", `${runtime} (${binaries.isMise ? "Mise managed" : "system"})`],
@@ -75,16 +78,27 @@ export async function inspect(dirOption?: string, options?: InspectOptions) {
     ["Domain", `https://${domain}`],
     ["Internal Port", String(port)],
     ...(ports.reverbDomain
-      ? [["Reverb Domain", `wss://${ports.reverbDomain}`], ["Reverb Port", String(reverbPort)] as [string, string]]
+      ? [
+          ["Reverb Domain", `wss://${ports.reverbDomain}`],
+          ["Reverb Port", String(reverbPort)] as [string, string],
+        ]
       : []),
-    ["Proxy Provider", typeof config?.proxy === "string" ? config.proxy : config?.proxy?.provider || "caddy"],
+    [
+      "Proxy Provider",
+      typeof config?.proxy === "string" ? config.proxy : config?.proxy?.provider || "caddy",
+    ],
   ]);
 
   heading("Infrastructure & Capabilities");
   const detectedDbText = detectedDbs.length > 0 ? detectedDbs.join(", ") : "None detected";
   table([
     ["Databases", detectedDbText],
-    ["Octane", resolved?.detection.capabilities.hasOctane ? `Yes (${resolved.detection.capabilities.octaneServer})` : "No"],
+    [
+      "Octane",
+      resolved?.detection.capabilities.hasOctane
+        ? `Yes (${resolved.detection.capabilities.octaneServer})`
+        : "No",
+    ],
     ["Queue Workers", resolved?.detection.capabilities.hasQueue ? "Yes" : "No"],
     ["Reverb (WebSocket)", resolved?.detection.capabilities.hasReverb ? "Yes" : "No"],
   ]);

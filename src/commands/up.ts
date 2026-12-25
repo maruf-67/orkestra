@@ -21,11 +21,10 @@ interface UpOptions {
   all?: boolean;
 }
 
-
 async function getStartCommand(
   dir: string,
   frameworkName: string,
-  config?: OrkestraConfig | null
+  config?: OrkestraConfig | null,
 ): Promise<{ cmd: string; args: string[] } | null> {
   // 1. Check config.startCommand first
   if (config?.startCommand) {
@@ -34,7 +33,19 @@ async function getStartCommand(
   }
 
   // 2. Try package.json scripts
-  if (["node.js", "next.js", "nuxt", "express", "fastify", "vite", "remix", "astro", "sveltekit"].includes(frameworkName)) {
+  if (
+    [
+      "node.js",
+      "next.js",
+      "nuxt",
+      "express",
+      "fastify",
+      "vite",
+      "remix",
+      "astro",
+      "sveltekit",
+    ].includes(frameworkName)
+  ) {
     try {
       const pkg = JSON.parse(await readFile(resolve(dir, "package.json"), "utf-8"));
       const scripts = pkg.scripts || {};
@@ -116,7 +127,7 @@ export async function up(options: UpOptions) {
 
     let started = 0;
     for (const project of projects) {
-      if (project.pid && await isProcessAlive(project.pid)) {
+      if (project.pid && (await isProcessAlive(project.pid))) {
         log.plain(`  ⊙ ${project.name} — already running (PID: ${project.pid})`);
         continue;
       }
@@ -139,9 +150,10 @@ export async function up(options: UpOptions) {
     // Look up project by name from state store
     const { listProjects } = await import("../state/store.js");
     const allProjects = await listProjects();
-    const match = allProjects.find(p =>
-      p.name.toLowerCase() === options.project!.toLowerCase() ||
-      p.path.toLowerCase().includes(options.project!.toLowerCase())
+    const match = allProjects.find(
+      (p) =>
+        p.name.toLowerCase() === options.project!.toLowerCase() ||
+        p.path.toLowerCase().includes(options.project!.toLowerCase()),
     );
     if (!match) {
       log.error(`Project not found: ${options.project}`);
@@ -156,7 +168,7 @@ export async function up(options: UpOptions) {
 
   // Check if already running
   const existing = await getProject(projectDir);
-  if (existing?.pid && await isProcessAlive(existing.pid)) {
+  if (existing?.pid && (await isProcessAlive(existing.pid))) {
     log.warn(`Server already running (PID: ${existing.pid})`);
     log.info(`URL: https://${existing.domain}`);
     return;
@@ -254,7 +266,9 @@ export async function up(options: UpOptions) {
   }
 
   // If command is a bin that might need npx/pnpm exec (like "next", "nuxt", "vite")
-  const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some(b => execCmd.startsWith(b));
+  const needsExec = ["next", "nuxt", "vite", "remix", "astro", "svelte"].some((b) =>
+    execCmd.startsWith(b),
+  );
   if (needsExec) {
     // Detect package manager
     try {
@@ -266,7 +280,10 @@ export async function up(options: UpOptions) {
       } else if (existsSync(resolve(projectDir, "yarn.lock"))) {
         execArgs = ["--", execCmd, ...execArgs];
         execCmd = "yarn";
-      } else if (existsSync(resolve(projectDir, "bun.lockb")) || existsSync(resolve(projectDir, "bun.lock"))) {
+      } else if (
+        existsSync(resolve(projectDir, "bun.lockb")) ||
+        existsSync(resolve(projectDir, "bun.lock"))
+      ) {
         execArgs = [execCmd, ...execArgs];
         execCmd = "bun";
       } else {
@@ -281,7 +298,7 @@ export async function up(options: UpOptions) {
 
   // Port injection for direct php artisan commands
   if (framework.name === "laravel" && execCmd === "php" && execArgs.includes("artisan")) {
-    const hasPort = execArgs.some(arg => arg.includes("--port"));
+    const hasPort = execArgs.some((arg) => arg.includes("--port"));
     if (!hasPort && port) {
       execArgs.push(`--port=${port}`);
     }
@@ -301,7 +318,7 @@ export async function up(options: UpOptions) {
 
   // Check if command exists before spawning
   const { isCommandAvailable } = await import("../utils/exec.js");
-  if (!await isCommandAvailable(execCmd)) {
+  if (!(await isCommandAvailable(execCmd))) {
     serverSpin.fail(`Command not found: ${execCmd}`);
     log.error(`Cannot start server: ${execCmd} is not installed.`);
     log.dim(`Install ${execCmd} or set a different startCommand in .orkestra.yml`);
@@ -332,14 +349,19 @@ export async function up(options: UpOptions) {
       try {
         const { execSync } = await import("node:child_process");
         const miseEnv = execSync("mise env", { encoding: "utf-8", stdio: "pipe" });
-        const lines = miseEnv.split("\n").filter(line => line.startsWith("export ") || line.includes("="));
+        const lines = miseEnv
+          .split("\n")
+          .filter((line) => line.startsWith("export ") || line.includes("="));
         for (const line of lines) {
           // Remove 'export ' prefix if present
           const cleaned = line.replace(/^export\s+/, "");
           const eqIndex = cleaned.indexOf("=");
           if (eqIndex > 0) {
             const key = cleaned.substring(0, eqIndex).trim();
-            const value = cleaned.substring(eqIndex + 1).trim().replace(/^['"]|['"]$/g, "");
+            const value = cleaned
+              .substring(eqIndex + 1)
+              .trim()
+              .replace(/^['"]|['"]$/g, "");
             env[key] = value;
           }
         }

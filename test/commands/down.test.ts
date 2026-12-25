@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -41,7 +41,9 @@ vi.mock("../../src/state/store.js", () => ({
   listProjects: h.listProjects,
 }));
 vi.mock("../../src/utils/exec.js", () => ({ run: h.run }));
-vi.mock("../../src/utils/laravel.js", () => ({ cleanupLaravelProcesses: h.cleanupLaravelProcesses }));
+vi.mock("../../src/utils/laravel.js", () => ({
+  cleanupLaravelProcesses: h.cleanupLaravelProcesses,
+}));
 vi.mock("../../src/services/systemd.js", () => ({ systemd: h.systemd }));
 vi.mock("../../src/utils/logger.js", () => ({
   log: h.log,
@@ -109,7 +111,9 @@ describe("down with a project", () => {
     // Systemd service statuses are unknown (so stop is not called when inactive)
     h.systemd.isActive.mockResolvedValue(false);
     h.systemd.getStatus.mockResolvedValue("unknown");
-    h.systemd.getServiceName.mockImplementation((name: string, type: string) => `orkestra-${name}-${type}`);
+    h.systemd.getServiceName.mockImplementation(
+      (name: string, type: string) => `orkestra-${name}-${type}`,
+    );
   });
 
   it("reports already stopped when stale pid and no active systemd", async () => {

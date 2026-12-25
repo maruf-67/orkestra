@@ -1,5 +1,6 @@
 import { systemd } from "../services/systemd.js";
 import { run } from "../utils/exec.js";
+import { errorMessage } from "../utils/errors.js";
 
 export interface HealthCheckOptions {
   apiUrl?: string;
@@ -37,7 +38,7 @@ export interface HealthCheckResult {
 export async function checkApiHealth(
   url: string,
   expectedStatus = 200,
-  timeoutMs = 5000
+  timeoutMs = 5000,
 ): Promise<{ healthy: boolean; statusCode?: number; error?: string }> {
   try {
     const controller = new AbortController();
@@ -52,10 +53,12 @@ export async function checkApiHealth(
     clearTimeout(timer);
 
     return {
-      healthy: response.status === expectedStatus || (response.status >= 200 && response.status < 400),
+      healthy:
+        response.status === expectedStatus || (response.status >= 200 && response.status < 400),
       statusCode: response.status,
     };
-  } catch (err: any) {
+  } catch (err) {
+    void err;
     // Fallback to curl
     try {
       const curlRes = await run("curl", [
@@ -79,13 +82,13 @@ export async function checkApiHealth(
 
     return {
       healthy: false,
-      error: err?.message || String(err),
+      error: errorMessage(err),
     };
   }
 }
 
 export async function performDeploymentHealthChecks(
-  options: HealthCheckOptions
+  options: HealthCheckOptions,
 ): Promise<HealthCheckResult> {
   const result: HealthCheckResult = {
     api: { checked: false, healthy: true },
@@ -101,7 +104,7 @@ export async function performDeploymentHealthChecks(
     const apiRes = await checkApiHealth(
       options.apiUrl,
       options.expectedStatus ?? 200,
-      options.timeoutMs ?? 5000
+      options.timeoutMs ?? 5000,
     );
     result.api.healthy = apiRes.healthy;
     result.api.statusCode = apiRes.statusCode;
@@ -159,9 +162,9 @@ export async function performDeploymentHealthChecks(
           result.overallHealthy = false;
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       result.reverb.healthy = false;
-      result.reverb.error = err.message;
+      result.reverb.error = errorMessage(err);
     }
   }
 

@@ -18,30 +18,38 @@ export const deploymentConfigSchema = z.object({
   strategy: z.enum(["reset", "pull"]).default("reset"),
   packageManager: z.enum(["auto", "bun", "pnpm", "npm", "yarn"]).default("auto"),
   remote: remoteConfigSchema.optional(),
-  php: z.union([
-    z.string(),
-    z.object({
-      version: z.string().optional(),
-      binary: z.string().optional(),
-    }),
-  ]).optional(),
-  composer: z.union([
-    z.boolean(),
-    z.object({
-      install: z.boolean().default(true),
-      flags: z.string().default("--no-dev --optimize-autoloader --prefer-dist"),
-    }),
-  ]).default(true),
-  database: z.object({
-    migrate: z.boolean().default(true),
-    seed: z.boolean().default(false),
-    force: z.boolean().default(true),
-  }).default({ migrate: true, seed: false, force: true }),
+  php: z
+    .union([
+      z.string(),
+      z.object({
+        version: z.string().optional(),
+        binary: z.string().optional(),
+      }),
+    ])
+    .optional(),
+  composer: z
+    .union([
+      z.boolean(),
+      z.object({
+        install: z.boolean().default(true),
+        flags: z.string().default("--no-dev --optimize-autoloader --prefer-dist"),
+      }),
+    ])
+    .default(true),
+  database: z
+    .object({
+      migrate: z.boolean().default(true),
+      seed: z.boolean().default(false),
+      force: z.boolean().default(true),
+    })
+    .default({ migrate: true, seed: false, force: true }),
   optimize: z.boolean().default(true),
-  commands: z.object({
-    preDeploy: z.string().optional(),
-    postDeploy: z.string().optional(),
-  }).optional(),
+  commands: z
+    .object({
+      preDeploy: z.string().optional(),
+      postDeploy: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const octaneServiceSchema = z.object({
@@ -83,24 +91,28 @@ export const proxyEndpointSchema = z.object({
 });
 
 export const proxySectionSchema = z.union([
-  z.enum(["auto", "caddy", "apache", "nginx"]),
+  z.enum(["auto", "caddy", "apache", "nginx", "traefik"]),
   z.object({
-    provider: z.enum(["auto", "caddy", "apache", "nginx"]).default("auto"),
+    provider: z.enum(["auto", "caddy", "apache", "nginx", "traefik"]).default("auto"),
     api: proxyEndpointSchema.optional(),
     realtime: proxyEndpointSchema.optional(),
   }),
 ]);
 
 export const healthCheckConfigSchema = z.object({
-  api: z.object({
-    url: z.string().optional(),
-    expectedStatus: z.number().int().default(200),
-    timeoutMs: z.number().int().default(5000),
-  }).optional(),
-  realtime: z.object({
-    enabled: z.union([z.boolean(), z.literal("auto")]).default("auto"),
-    timeoutMs: z.number().int().default(5000),
-  }).optional(),
+  api: z
+    .object({
+      url: z.string().optional(),
+      expectedStatus: z.number().int().default(200),
+      timeoutMs: z.number().int().default(5000),
+    })
+    .optional(),
+  realtime: z
+    .object({
+      enabled: z.union([z.boolean(), z.literal("auto")]).default("auto"),
+      timeoutMs: z.number().int().default(5000),
+    })
+    .optional(),
 });
 
 export const orkestraConfigSchema = z.object({
@@ -108,7 +120,7 @@ export const orkestraConfigSchema = z.object({
   framework: z.string().optional(),
   packageManager: z.enum(["auto", "bun", "pnpm", "npm", "yarn"]).default("auto"),
   proxy: proxySectionSchema.default("auto"),
-  runtime: z.enum(["auto", "mise", "system"]).default("auto"),
+  runtime: z.enum(["auto", "mise", "nvm", "fnm", "asdf", "volta", "system"]).default("auto"),
   port: z.number().int().min(1024).max(65535).optional(),
   domain: z.string().optional(),
   ssl: z.boolean().default(true),

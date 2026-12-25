@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,7 +32,9 @@ vi.mock("../../src/deployment/git.js", () => ({
   getCurrentGitInfo,
 }));
 
-const saveReport = vi.hoisted(() => vi.fn(async () => "/tmp/report.json"));
+const saveReport = vi.hoisted(() =>
+  vi.fn(async (_report?: unknown): Promise<string> => "/tmp/report.json"),
+);
 const lockCalls = vi.hoisted(() => ({ acquired: 0, released: 0 }));
 vi.mock("../../src/deployment/history.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/deployment/history.js")>();
@@ -42,14 +44,16 @@ vi.mock("../../src/deployment/history.js", async (importOriginal) => {
 const { deploymentPipeline } = await import("../../src/deployment/pipeline.js");
 const { BinaryResolutionError } = await import("../../src/services/mise-resolver.js");
 
-const PROJECT = "/srv/apps/texel-api";
-
 let projectDir: string;
 
 beforeEach(async () => {
   vi.clearAllMocks();
   projectDir = await mkdtemp(join(tmpdir(), "ork-deploy-"));
-  await writeFile(join(projectDir, "composer.json"), JSON.stringify({ require: { "laravel/framework": "^11.0" } }), "utf-8");
+  await writeFile(
+    join(projectDir, "composer.json"),
+    JSON.stringify({ require: { "laravel/framework": "^11.0" } }),
+    "utf-8",
+  );
 
   getCurrentGitInfo.mockResolvedValue({ commit: "abc1234", branch: "main" });
   providerResolve.mockResolvedValue({
@@ -61,7 +65,12 @@ beforeEach(async () => {
       runtime: "php",
       buildCommand: "composer install",
       startCommand: "php artisan serve",
-      capabilities: { hasOctane: true, hasReverb: true, hasQueue: true, octaneServer: "roadrunner" },
+      capabilities: {
+        hasOctane: true,
+        hasReverb: true,
+        hasQueue: true,
+        octaneServer: "roadrunner",
+      },
     },
   });
   resolveBinaries.mockResolvedValue({
@@ -245,10 +254,4 @@ describe("port affinity across call sites", () => {
       }
     }
   });
-});
-afterEach(async () => {
-  const { releaseDeployLock } = await import("../../src/deployment/pipeline.js").catch(() => ({
-    releaseDeployLock: null,
-  }));
-  void releaseDeployLock;
 });

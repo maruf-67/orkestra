@@ -36,9 +36,15 @@ export async function audit(options: AuditOptions) {
   // Default: security scan + audit trail is the bundle
   heading("Orkestra Security Audit");
   log.info(`Target: ${dir}`);
-  if (!existsSync(dir)) { log.error(`Directory not found: ${dir}`); return; }
+  if (!existsSync(dir)) {
+    log.error(`Directory not found: ${dir}`);
+    process.exitCode = 1;
+    return;
+  }
 
-  const spin = spinner("Running security bundle: secrets/PII · injection/validation · CVE (online) · audit...");
+  const spin = spinner(
+    "Running security bundle: secrets/PII · injection/validation · CVE (online) · audit...",
+  );
   spin.start();
   const online = options.online !== false; // default online CVE via npm/composer audit (which hits registry)
   const report = await runSecurityScan(dir, { onlineCve: online });
@@ -46,6 +52,7 @@ export async function audit(options: AuditOptions) {
 
   if (options.json) {
     log.plain(JSON.stringify(report, null, 2));
+    if (report.summary.critical > 0) process.exitCode = 1;
     return;
   }
 
@@ -66,7 +73,8 @@ export async function audit(options: AuditOptions) {
       log.plain(`  [${f.severity}] ${f.type} — ${f.file}:${f.line}  ${f.matched}`);
       log.dim(`    ${f.excerpt}`);
     }
-    if (report.secrets.length > 30) log.dim(`  ...and ${report.secrets.length - 30} more (use --json)`);
+    if (report.secrets.length > 30)
+      log.dim(`  ...and ${report.secrets.length - 30} more (use --json)`);
   }
 
   // Injection / validation
@@ -85,26 +93,44 @@ export async function audit(options: AuditOptions) {
   heading("3. CVEs (npm audit + composer audit — online registry)");
   let totalCve = 0;
   for (const r of report.cve) {
-    if (r.error && r.findings.length === 0) { log.dim(`  ${r.tool}: ${r.error}`); continue; }
-    if (r.findings.length === 0) { log.dim(`  ${r.tool}: no findings`); continue; }
+    if (r.error && r.findings.length === 0) {
+      log.dim(`  ${r.tool}: ${r.error}`);
+      continue;
+    }
+    if (r.findings.length === 0) {
+      log.dim(`  ${r.tool}: no findings`);
+      continue;
+    }
     for (const c of r.findings.slice(0, 20)) {
       totalCve++;
-      log.plain(`  [${c.severity}] ${c.package}@${c.installed} — ${c.title}${c.fixedIn ? ` (fix: ${c.fixedIn})` : ""}`);
+      log.plain(
+        `  [${c.severity}] ${c.package}@${c.installed} — ${c.title}${c.fixedIn ? ` (fix: ${c.fixedIn})` : ""}`,
+      );
       if (c.url) log.dim(`    ${c.url}`);
     }
   }
-  if (totalCve === 0 && report.cve.every(r => r.findings.length === 0)) log.success("No CVEs reported by package audits");
+  if (totalCve === 0 && report.cve.every((r) => r.findings.length === 0))
+    log.success("No CVEs reported by package audits");
 
   // Audit trail note
   heading("4. Audit Trail");
-  const recent = await readAudit(3);
-  log.dim(`  Audit event appended to ~/.orkestra/audit.log.jsonl (total scans: ${recent.length ? "1+" : "1"})`);
+  if (report.auditTrailRecorded) {
+    const recent = await readAudit(3);
+    log.dim(
+      `  Audit event appended to ~/.orkestra/audit.log.jsonl (recent events: ${recent.length})`,
+    );
+  } else {
+    log.warn("  Could not append the audit event to ~/.orkestra/audit.log.jsonl");
+  }
   log.plain("  View history: orkestra audit --history");
   log.plain("  Full report: orkestra audit --json > audit.json  |  orkestra security --json");
 
   const hasCritical = report.summary.critical > 0;
-  if (hasCritical) log.error("Bundle failed: critical findings present");
-  else if (report.summary.high > 0 || report.summary.cve > 0) log.warn("Bundle warnings: review high/CVE items");
+  if (hasCritical) {
+    log.error("Bundle failed: critical findings present");
+    process.exitCode = 1;
+  } else if (report.summary.high > 0 || report.summary.cve > 0)
+    log.warn("Bundle warnings: review high/CVE items");
   else log.success("Bundle passed");
 }
 

@@ -135,9 +135,7 @@ export class CaddyProxy implements ProxyProvider {
     const existing = await this.readConfig();
     const block = this.generateBlock(config);
 
-    await this.writeAndReload(
-      this.substitute(existing, config.domain, block),
-    );
+    await this.writeAndReload(this.substitute(existing, config.domain, block));
   }
 
   async registerMultiple(configs: ProxyConfig[]): Promise<void> {
@@ -211,6 +209,7 @@ export class CaddyProxy implements ProxyProvider {
       }
       throw new Error(
         `Caddy reload failed and the previous configuration was restored. ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
       );
     }
   }
@@ -235,9 +234,7 @@ export class CaddyProxy implements ProxyProvider {
    * failure is reported as a staging failure, and cleanup uses sudo too — a plain
    * `rm` cannot remove the root-owned candidate and left it behind.
    */
-  private async validate(
-    config: string,
-  ): Promise<{
+  private async validate(config: string): Promise<{
     ok: boolean;
     error: string;
     /** Why validation failed, so the caller can phrase it honestly. */
@@ -313,23 +310,19 @@ export class CaddyProxy implements ProxyProvider {
   async reload(): Promise<void> {
     const platform = getPlatform();
 
-    if (!isWindows() && await isCommandAvailable("systemctl")) {
+    if (!isWindows() && (await isCommandAvailable("systemctl"))) {
       const checkActive = await run("systemctl", ["is-active", "caddy"]);
       if (checkActive.stdout.trim() === "active") {
         const res = await run("systemctl", ["reload", "caddy"], { sudo: true });
         if (res.exitCode === 0) return;
-        throw new Error(
-          `systemctl reload caddy failed: ${(res.stderr || res.stdout).trim()}`,
-        );
+        throw new Error(`systemctl reload caddy failed: ${(res.stderr || res.stdout).trim()}`);
       }
     }
 
     const [cmd, ...args] = platform.caddyReloadCmd;
     const res = await run(cmd, args, { sudo: !isWindows() });
     if (res.exitCode !== 0) {
-      throw new Error(
-        `${cmd} ${args.join(" ")} failed: ${(res.stderr || res.stdout).trim()}`,
-      );
+      throw new Error(`${cmd} ${args.join(" ")} failed: ${(res.stderr || res.stdout).trim()}`);
     }
   }
 }

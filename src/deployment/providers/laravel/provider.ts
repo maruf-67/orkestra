@@ -24,18 +24,21 @@ export class LaravelProvider implements ApplicationProvider {
       return null;
     }
 
-    let composer: any = null;
+    interface ComposerJson {
+      name?: string;
+      require?: Record<string, string>;
+      "require-dev"?: Record<string, string>;
+    }
+    let composer: ComposerJson | null = null;
     try {
-      composer = JSON.parse(await readFile(composerPath, "utf-8"));
+      composer = JSON.parse(await readFile(composerPath, "utf-8")) as ComposerJson;
     } catch {}
 
     const requireDeps: Record<string, string> = composer?.require || {};
     const requireDevDeps: Record<string, string> = composer?.["require-dev"] || {};
     const allDeps = { ...requireDeps, ...requireDevDeps };
 
-    const isLaravel =
-      Boolean(allDeps["laravel/framework"]) ||
-      existsSync(join(dir, "artisan"));
+    const isLaravel = Boolean(allDeps["laravel/framework"]) || existsSync(join(dir, "artisan"));
 
     if (!isLaravel) return null;
 
@@ -54,7 +57,11 @@ export class LaravelProvider implements ApplicationProvider {
       } catch {}
       if (configured === "swoole" || configured === "frankenphp" || configured === "roadrunner") {
         octaneServer = configured;
-      } else if (existsSync(join(dir, ".rr.yaml")) || existsSync(join(dir, "rr")) || existsSync(join(dir, "rr.yaml"))) {
+      } else if (
+        existsSync(join(dir, ".rr.yaml")) ||
+        existsSync(join(dir, "rr")) ||
+        existsSync(join(dir, "rr.yaml"))
+      ) {
         octaneServer = "roadrunner";
       } else if (
         allDeps["laravel/octane-swoole"] ||
@@ -88,11 +95,18 @@ export class LaravelProvider implements ApplicationProvider {
     };
   }
 
-  async installDependencies(context: DeploymentContext): Promise<{ durationMs: number; output: string }> {
-    const flags =
-      typeof context.config?.deployment?.composer === "object"
-        ? context.config.deployment.composer.flags
-        : undefined;
+  async installDependencies(
+    context: DeploymentContext,
+  ): Promise<{ durationMs: number; output: string }> {
+    const composerConfig = context.config?.deployment?.composer;
+    if (
+      composerConfig === false ||
+      (typeof composerConfig === "object" && composerConfig.install === false)
+    ) {
+      return { durationMs: 0, output: "Composer install disabled by configuration" };
+    }
+
+    const flags = typeof composerConfig === "object" ? composerConfig.flags : undefined;
 
     return installComposerDependencies({
       composerBinary: context.binaries.composer,
@@ -103,8 +117,7 @@ export class LaravelProvider implements ApplicationProvider {
 
   async prepare(context: DeploymentContext): Promise<{ output?: string }> {
     const shouldMigrate =
-      context.config?.deployment?.database?.migrate !== false &&
-      !context.options.noMigrate;
+      context.config?.deployment?.database?.migrate !== false && !context.options.noMigrate;
 
     let output = "";
 
@@ -142,7 +155,7 @@ export class LaravelProvider implements ApplicationProvider {
 
   async services(
     context: DeploymentContext,
-    detection: ApplicationDetection
+    detection: ApplicationDetection,
   ): Promise<ServiceDefinition[]> {
     const config = context.config;
     const services: ServiceDefinition[] = [];
@@ -157,8 +170,7 @@ export class LaravelProvider implements ApplicationProvider {
     const octaneExplicitlyDisabled = config?.services?.octane?.enabled === false;
     const octaneEnabled =
       !octaneExplicitlyDisabled &&
-      (config?.services?.octane?.enabled === true ||
-       detection.capabilities.hasOctane);
+      (config?.services?.octane?.enabled === true || detection.capabilities.hasOctane);
 
     if (octaneEnabled) {
       // Explicit config wins over detection so `services.octane.server` is
@@ -227,7 +239,7 @@ export class LaravelProvider implements ApplicationProvider {
 
   async proxy(
     context: DeploymentContext,
-    detection: ApplicationDetection
+    detection: ApplicationDetection,
   ): Promise<ProxyDefinition[]> {
     const config = context.config;
     const proxies: ProxyDefinition[] = [];
@@ -257,7 +269,7 @@ export class LaravelProvider implements ApplicationProvider {
 
   async healthChecks(
     context: DeploymentContext,
-    detection: ApplicationDetection
+    detection: ApplicationDetection,
   ): Promise<HealthCheckDefinition[]> {
     const config = context.config;
     const checks: HealthCheckDefinition[] = [];
